@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local WeaponsData = require(Shared:WaitForChild("WeaponsData"))
 local SkinsData = require(Shared:WaitForChild("SkinsData"))
+local WeaponModelBuilder = require(Shared:WaitForChild("WeaponModelBuilder"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local HUDController = {}
@@ -48,8 +49,8 @@ local ammoMagLabel: TextLabel, ammoResLabel: TextLabel, weaponNameLabel: TextLab
 local reloadBarBg: Frame, reloadBarFill: Frame
 local abilityLabel: TextLabel, abilityBarFill: Frame
 
--- Bottom Hotbar 1-4
-local hotbarSlots: { { Frame: Frame, NameLbl: TextLabel, Stroke: UIStroke, AccentBar: Frame } } = {}
+-- Bottom Hotbar 1-4 (with live 3D ViewportFrame weapon thumbnails!)
+local hotbarSlots: { { Frame: Frame, NameLbl: TextLabel, Stroke: UIStroke, AccentBar: Frame, Viewport: ViewportFrame, LastKey: string } } = {}
 
 -- Overlays
 local flashOverlay: Frame
@@ -567,69 +568,69 @@ local function buildBottomPanels(parent: ScreenGui)
 	abilityLabel.TextSize = 13
 	abilityLabel.Parent = abilityPanel
 
-	-- Bottom Center 1-4 RIVALS Hotbar
+	-- Bottom Center 1-4 GTA 6 x RIVALS Hotbar (with live 3D ViewportFrame weapon icons!)
 	local hotbar = Instance.new("Frame")
 	hotbar.Name = "Hotbar"
-	hotbar.Size = UDim2.fromOffset(512, 70)
-	hotbar.Position = UDim2.new(0.5, 0, 1, -18)
+	hotbar.Size = UDim2.fromOffset(476, 98)
+	hotbar.Position = UDim2.new(0.5, 0, 1, -16)
 	hotbar.AnchorPoint = Vector2.new(0.5, 1)
 	hotbar.BackgroundTransparency = 1
 	hotbar.Parent = parent
 
 	for i = 1, 4 do
 		local slot = Instance.new("Frame")
-		slot.Size = UDim2.fromOffset(118, 60)
-		slot.Position = UDim2.fromOffset((i - 1) * 130, 8)
-		slot.BackgroundColor3 = Config.Colors.BgDark
-		slot.BackgroundTransparency = 0.1
+		slot.Size = UDim2.fromOffset(110, 88)
+		slot.Position = UDim2.fromOffset((i - 1) * 122, 10)
+		slot.BackgroundColor3 = Color3.fromRGB(26, 18, 40)
+		slot.BackgroundTransparency = 0.22
 		slot.BorderSizePixel = 0
-		makeCorner(slot, 10)
-		makeGradient(slot, Color3.fromRGB(30, 38, 56), Color3.fromRGB(14, 18, 28), 90)
-		local st = makeStroke(slot, Color3.fromRGB(70, 84, 112), 1.6)
+		makeCorner(slot, 12)
+		makeGradient(slot, Color3.fromRGB(58, 28, 76), Color3.fromRGB(18, 16, 34), 135)
+		local st = makeStroke(slot, Color3.fromRGB(255, 110, 185), 1.6)
 		slot.Parent = hotbar
 
+		local vp = Instance.new("ViewportFrame")
+		vp.Name = "Icon3D"
+		vp.Size = UDim2.new(1, -8, 0, 56)
+		vp.Position = UDim2.fromOffset(4, 4)
+		vp.BackgroundTransparency = 1
+		vp.Parent = slot
+
 		local keyBadge = Instance.new("TextLabel")
-		keyBadge.Size = UDim2.fromOffset(22, 20)
+		keyBadge.Size = UDim2.fromOffset(20, 18)
 		keyBadge.Position = UDim2.fromOffset(6, 5)
-		keyBadge.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
-		keyBadge.BackgroundTransparency = 0.2
+		keyBadge.BackgroundColor3 = Color3.fromRGB(255, 72, 152)
+		keyBadge.BackgroundTransparency = 0.1
 		keyBadge.Font = Enum.Font.GothamBlack
 		keyBadge.Text = tostring(i)
-		keyBadge.TextColor3 = Config.Colors.Gold
-		keyBadge.TextSize = 13
+		keyBadge.TextColor3 = Color3.fromRGB(255, 255, 255)
+		keyBadge.TextSize = 12
+		keyBadge.ZIndex = 3
 		makeCorner(keyBadge, 5)
 		keyBadge.Parent = slot
 
-		local catLbl = Instance.new("TextLabel")
-		catLbl.Size = UDim2.new(1, -34, 0, 16)
-		catLbl.Position = UDim2.fromOffset(32, 6)
-		catLbl.BackgroundTransparency = 1
-		catLbl.Font = Enum.Font.GothamBold
-		catLbl.Text = string.upper(Config.SlotNames[i])
-		catLbl.TextColor3 = Config.Colors.TextMuted
-		catLbl.TextSize = 10
-		catLbl.TextXAlignment = Enum.TextXAlignment.Left
-		catLbl.Parent = slot
-
 		local nameLbl = Instance.new("TextLabel")
-		nameLbl.Size = UDim2.new(1, -14, 0, 24)
-		nameLbl.Position = UDim2.fromOffset(7, 26)
+		nameLbl.Size = UDim2.new(1, -12, 0, 18)
+		nameLbl.Position = UDim2.new(0, 6, 1, -24)
 		nameLbl.BackgroundTransparency = 1
 		nameLbl.Font = Enum.Font.GothamBlack
 		nameLbl.Text = Config.SlotNames[i]
-		nameLbl.TextColor3 = Config.Colors.TextPrimary
+		nameLbl.TextColor3 = Color3.fromRGB(255, 250, 255)
+		nameLbl.TextStrokeTransparency = 0.45
 		nameLbl.TextScaled = true
+		nameLbl.ZIndex = 3
 		nameLbl.Parent = slot
 
 		local accentBar = Instance.new("Frame")
 		accentBar.Size = UDim2.new(1, -14, 0, 4)
-		accentBar.Position = UDim2.new(0, 7, 1, -7)
-		accentBar.BackgroundColor3 = Config.Colors.TeamA
+		accentBar.Position = UDim2.new(0, 7, 1, -6)
+		accentBar.BackgroundColor3 = Color3.fromRGB(0, 245, 255)
 		accentBar.BorderSizePixel = 0
+		accentBar.ZIndex = 3
 		makeCorner(accentBar, 2)
 		accentBar.Parent = slot
 
-		hotbarSlots[i] = { Frame = slot, NameLbl = nameLbl, Stroke = st, AccentBar = accentBar }
+		hotbarSlots[i] = { Frame = slot, NameLbl = nameLbl, Stroke = st, AccentBar = accentBar, Viewport = vp, LastKey = "" }
 	end
 end
 
@@ -653,7 +654,7 @@ local function buildOverlays(parent: ScreenGui)
 	damageVignette = Instance.new("Frame")
 	damageVignette.Name = "DamageVignette"
 	damageVignette.Size = UDim2.fromScale(1, 1)
-	damageVignette.BackgroundColor3 = Color3.fromRGB(255, 32, 48)
+	damageVignette.BackgroundColor3 = Color3.fromRGB(255, 32, 85)
 	damageVignette.BackgroundTransparency = 1
 	damageVignette.ZIndex = 15
 	damageVignette.Parent = parent
@@ -663,16 +664,16 @@ local function buildOverlays(parent: ScreenGui)
 	killPopupLabel.Size = UDim2.fromOffset(320, 38)
 	killPopupLabel.Position = UDim2.new(0.5, 0, 0.62, 0)
 	killPopupLabel.AnchorPoint = Vector2.new(0.5, 0.5)
-	killPopupLabel.BackgroundColor3 = Color3.fromRGB(24, 14, 18)
-	killPopupLabel.BackgroundTransparency = 0.2
+	killPopupLabel.BackgroundColor3 = Color3.fromRGB(40, 14, 32)
+	killPopupLabel.BackgroundTransparency = 0.15
 	killPopupLabel.Font = Enum.Font.GothamBlack
 	killPopupLabel.Text = "☠ ELIMINATED!"
-	killPopupLabel.TextColor3 = Config.Colors.HitKill
+	killPopupLabel.TextColor3 = Color3.fromRGB(255, 95, 165)
 	killPopupLabel.TextSize = 20
 	killPopupLabel.Visible = false
 	killPopupLabel.ZIndex = 14
 	makeCorner(killPopupLabel, 10)
-	makeStroke(killPopupLabel, Config.Colors.HitKill, 2)
+	makeStroke(killPopupLabel, Color3.fromRGB(255, 95, 165), 2)
 	killPopupLabel.Parent = parent
 end
 
@@ -701,7 +702,7 @@ function HUDController.UpdateAmmo(weaponName: string, mag: number, reserve: numb
 	if weaponNameLabel then weaponNameLabel.Text = string.upper(weaponName) end
 	if ammoMagLabel then
 		ammoMagLabel.Text = tostring(mag)
-		ammoMagLabel.TextColor3 = if mag <= 3 then Config.Colors.TeamB else Config.Colors.TextPrimary
+		ammoMagLabel.TextColor3 = if mag <= 3 then Color3.fromRGB(255, 78, 128) else Color3.fromRGB(255, 252, 255)
 	end
 	if ammoResLabel then
 		ammoResLabel.Text = if reserve > 0 then ("/ " .. tostring(reserve)) else "∞"
@@ -720,24 +721,33 @@ function HUDController.UpdateAbility(label: string, readyRatio: number)
 	if abilityLabel then abilityLabel.Text = label end
 	if abilityBarFill then
 		abilityBarFill.Size = UDim2.fromScale(math.clamp(readyRatio, 0, 1), 1)
-		abilityBarFill.BackgroundColor3 = if readyRatio >= 0.99 then Config.Colors.TeamA else Config.Colors.Gold
+		abilityBarFill.BackgroundColor3 = if readyRatio >= 0.99 then Color3.fromRGB(0, 245, 255) else Color3.fromRGB(255, 145, 55)
 	end
 end
 
 function HUDController.UpdateHotbar(loadout: { Primary: string, Secondary: string, Melee: string, Utility: string }, activeSlot: number, skinId: string?)
 	local ids = { loadout.Primary, loadout.Secondary, loadout.Melee, loadout.Utility }
-	local skin = if skinId then SkinsData.Get(skinId) else nil
+	local sId = skinId or "ViceSunset"
+	local skin = SkinsData.Get(sId)
 	for i = 1, 4 do
 		local slot = hotbarSlots[i]
 		if not slot then continue end
-		local spec = WeaponsData.Get(ids[i])
-		slot.NameLbl.Text = if spec then spec.Name else ids[i]
+		local wId = ids[i]
+		local spec = WeaponsData.Get(wId)
+		slot.NameLbl.Text = if spec then spec.Name else wId
 		local selected = (i == activeSlot)
-		slot.Frame.Position = UDim2.fromOffset((i - 1) * 130, if selected then 0 else 8)
+		slot.Frame.Position = UDim2.fromOffset((i - 1) * 122, if selected then 0 else 10)
 		local accentCol = if skin and skin.Id ~= "Default" then skin.AccentColor elseif spec then spec.AccentColor else Config.Colors.TeamA
 		slot.AccentBar.BackgroundColor3 = accentCol
-		slot.Stroke.Color = if selected then accentCol else Color3.fromRGB(70, 84, 112)
-		slot.Stroke.Thickness = if selected then 2.6 else 1.5
+		slot.Stroke.Color = if selected then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(255, 105, 180)
+		slot.Stroke.Thickness = if selected then 2.8 else 1.4
+		slot.Frame.BackgroundTransparency = if selected then 0.08 else 0.30
+
+		local renderKey = wId .. "::" .. sId
+		if slot.LastKey ~= renderKey then
+			slot.LastKey = renderKey
+			WeaponModelBuilder.PopulateViewport(slot.Viewport, wId, sId, 3.1)
+		end
 	end
 end
 

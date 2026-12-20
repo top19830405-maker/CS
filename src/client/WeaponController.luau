@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local WeaponsData = require(Shared:WaitForChild("WeaponsData"))
 local SkinsData = require(Shared:WaitForChild("SkinsData"))
+local WeaponModelBuilder = require(Shared:WaitForChild("WeaponModelBuilder"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local WeaponController = {}
@@ -30,7 +31,7 @@ local currentLoadout = {
 	Melee = Config.DefaultLoadout.Melee,
 	Utility = Config.DefaultLoadout.Utility,
 }
-local currentSkinId = "CyberCyan"
+local currentSkinId = "ViceSunset"
 local activeSlot = 1
 local isMenuOpen = false
 
@@ -54,14 +55,8 @@ local isDeflecting = false
 local medkitHealing = false
 
 -- ViewModel & animation offsets
-type VMSubPart = {
-	Part: BasePart,
-	Offset: CFrame,
-	Role: string, -- "Primary" | "Secondary" | "Accent" | "Hand" | "Muzzle" | "Barrel"
-	SpinOffset: Vector3?,
-}
 local viewModel: Model? = nil
-local vmParts: { VMSubPart } = {}
+local vmParts: { WeaponModelBuilder.SubPartRecord } = {}
 local muzzleFlashPart: BasePart? = nil
 local muzzleLight: PointLight? = nil
 local muzzleFlashUntil = 0
@@ -135,7 +130,7 @@ local function triggerMuzzleFlash()
 	end
 end
 
--- Build a detailed multi-part procedural 3D ViewModel per weapon with active Skin wrap
+-- Build a clean GTA 6 x RIVALS multi-part 3D ViewModel via shared WeaponModelBuilder
 local function rebuildViewModel(spec: WeaponsData.WeaponSpec)
 	if viewModel then
 		viewModel:Destroy()
@@ -148,212 +143,10 @@ local function rebuildViewModel(spec: WeaponsData.WeaponSpec)
 	local cam = workspace.CurrentCamera
 	if not cam then return end
 
-	local skin = getCurrentSkin()
-	local useSkin = (skin.Id ~= "Default")
-	local colPrimary = if useSkin then skin.PrimaryColor else spec.Color
-	local colSecondary = if useSkin then skin.SecondaryColor else Color3.fromRGB(26, 30, 38)
-	local colAccent = if useSkin then skin.AccentColor else spec.AccentColor
-	local matPrimary = if useSkin then skin.Material else Enum.Material.SmoothPlastic
-	local matAccent = if useSkin then skin.AccentMaterial else Enum.Material.Neon
-	local refl = if useSkin then skin.Reflectance else 0.08
-
-	local vm = Instance.new("Model")
-	vm.Name = "RIVALS_ViewModel"
-
-	local function addPart(
-		name: string,
-		size: Vector3,
-		offset: CFrame,
-		role: string,
-		colorOverride: Color3?,
-		matOverride: Enum.Material?,
-		shape: Enum.PartType?,
-		spinOffset: Vector3?
-	): Part
-		local p = Instance.new("Part")
-		p.Name = name
-		p.Size = size
-		if shape then
-			p.Shape = shape
-		end
-		if role == "Primary" then
-			p.Color = colorOverride or colPrimary
-			p.Material = matOverride or matPrimary
-			p.Reflectance = refl
-		elseif role == "Secondary" then
-			p.Color = colorOverride or colSecondary
-			p.Material = matOverride or Enum.Material.Metal
-			p.Reflectance = refl * 0.5
-		elseif role == "Accent" then
-			p.Color = colorOverride or colAccent
-			p.Material = matOverride or matAccent
-		elseif role == "Hand" then
-			p.Color = colorOverride or Color3.fromRGB(232, 194, 158)
-			p.Material = Enum.Material.SmoothPlastic
-		elseif role == "Muzzle" then
-			p.Color = colorOverride or Color3.fromRGB(255, 225, 110)
-			p.Material = Enum.Material.Neon
-			p.Transparency = 1
-		else
-			p.Color = colorOverride or colSecondary
-			p.Material = matOverride or Enum.Material.Metal
-			p.Reflectance = refl * 0.6
-		end
-		p.Anchored = true
-		p.CanCollide = false
-		p.CanQuery = false
-		p.CanTouch = false
-		p.CastShadow = false
-		p.Parent = vm
-		table.insert(vmParts, { Part = p, Offset = offset, Role = role, SpinOffset = spinOffset })
-		return p
-	end
-
-	-- Invisible root pivot anchor
-	local rootAnchor = addPart("RootPivot", Vector3.new(0.1, 0.1, 0.1), CFrame.identity, "Secondary")
-	rootAnchor.Transparency = 1
-
-	local id = spec.Id
-	local addMuzzleAt: Vector3? = nil
-
-	if id == "Sniper" then
-		-- Receiver, long barrel, scope tube, glowing lenses, stock, bolt, bipod
-		addPart("Receiver", Vector3.new(0.32, 0.36, 1.5), CFrame.new(0, 0, 0), "Primary")
-		addPart("Stock", Vector3.new(0.28, 0.34, 1.0), CFrame.new(0, -0.04, 1.15), "Secondary")
-		addPart("Barrel", Vector3.new(0.14, 0.14, 2.2), CFrame.new(0, 0.06, -1.75), "Secondary")
-		addPart("MuzzleBrake", Vector3.new(0.22, 0.22, 0.32), CFrame.new(0, 0.06, -2.9), "Accent")
-		addPart("ScopeTube", Vector3.new(0.22, 0.22, 1.15), CFrame.new(0, 0.34, -0.15) * CFrame.Angles(0, math.rad(90), 0), "Secondary", nil, nil, Enum.PartType.Cylinder)
-		addPart("ScopeLens", Vector3.new(0.18, 0.18, 0.08), CFrame.new(0, 0.34, -0.74), "Accent")
-		addPart("RailStripe", Vector3.new(0.34, 0.06, 1.35), CFrame.new(0, 0.12, -0.05), "Accent")
-		addPart("Mag", Vector3.new(0.22, 0.42, 0.38), CFrame.new(0, -0.34, -0.15), "Secondary")
-		addPart("Grip", Vector3.new(0.22, 0.44, 0.24), CFrame.new(0, -0.32, 0.55) * CFrame.Angles(math.rad(-20), 0, 0), "Secondary")
-		addMuzzleAt = Vector3.new(0, 0.06, -3.15)
-	elseif id == "Shotgun" then
-		addPart("Receiver", Vector3.new(0.34, 0.36, 1.25), CFrame.new(0, 0, 0.1), "Primary")
-		addPart("Stock", Vector3.new(0.28, 0.34, 0.9), CFrame.new(0, -0.08, 1.05) * CFrame.Angles(math.rad(-8), 0, 0), "Secondary")
-		addPart("BarrelTop", Vector3.new(0.18, 0.18, 1.55), CFrame.new(0, 0.10, -1.2), "Secondary")
-		addPart("TubeBottom", Vector3.new(0.14, 0.14, 1.35), CFrame.new(0, -0.06, -1.1), "Secondary")
-		addPart("Pump", Vector3.new(0.30, 0.26, 0.72), CFrame.new(0, -0.08, -1.05), "Primary")
-		addPart("NeonStrip", Vector3.new(0.36, 0.06, 0.9), CFrame.new(0, 0.12, 0.05), "Accent")
-		addPart("Grip", Vector3.new(0.22, 0.42, 0.24), CFrame.new(0, -0.30, 0.55) * CFrame.Angles(math.rad(-22), 0, 0), "Secondary")
-		addMuzzleAt = Vector3.new(0, 0.10, -2.05)
-	elseif id == "Minigun" then
-		addPart("MotorHousing", Vector3.new(0.68, 0.62, 1.15), CFrame.new(0, -0.1, 0.2), "Primary")
-		addPart("AmmoDrum", Vector3.new(0.62, 0.56, 0.62), CFrame.new(-0.25, -0.45, 0.1), "Secondary")
-		addPart("CarryHandle", Vector3.new(0.12, 0.12, 0.85), CFrame.new(0, 0.38, 0.15), "Accent")
-		-- 3 spinning barrels
-		for i = 0, 2 do
-			local ang = math.rad(i * 120)
-			local ox, oy = math.cos(ang) * 0.17, math.sin(ang) * 0.17
-			addPart("Barrel_" .. i, Vector3.new(0.12, 0.12, 1.95), CFrame.new(ox, -0.08 + oy, -1.3), "Barrel", nil, Enum.Material.Metal, nil, Vector3.new(ox, oy, -1.3))
-		end
-		addPart("BarrelClamp", Vector3.new(0.48, 0.48, 0.14), CFrame.new(0, -0.08, -1.85), "Accent")
-		addMuzzleAt = Vector3.new(0, -0.08, -2.38)
-	elseif id == "AssaultRifle" or id == "BurstRifle" or id == "PaintballGun" then
-		addPart("Receiver", Vector3.new(0.32, 0.36, 1.35), CFrame.new(0, 0, 0), "Primary")
-		addPart("Handguard", Vector3.new(0.30, 0.30, 0.85), CFrame.new(0, 0.02, -0.95), "Primary")
-		addPart("Barrel", Vector3.new(0.14, 0.14, 0.75), CFrame.new(0, 0.05, -1.65), "Secondary")
-		addPart("MuzzleTip", Vector3.new(0.18, 0.18, 0.22), CFrame.new(0, 0.05, -2.05), "Accent")
-		addPart("Stock", Vector3.new(0.24, 0.32, 0.82), CFrame.new(0, -0.04, 1.0), "Secondary")
-		addPart("Mag", Vector3.new(0.20, 0.56, 0.28), CFrame.new(0, -0.40, -0.25) * CFrame.Angles(math.rad(12), 0, 0), "Secondary")
-		addPart("Grip", Vector3.new(0.20, 0.42, 0.22), CFrame.new(0, -0.32, 0.42) * CFrame.Angles(math.rad(-20), 0, 0), "Secondary")
-		-- Red-dot optic sight
-		addPart("OpticFrame", Vector3.new(0.24, 0.22, 0.34), CFrame.new(0, 0.28, 0.08), "Secondary")
-		addPart("OpticDot", Vector3.new(0.05, 0.05, 0.05), CFrame.new(0, 0.29, 0.08), "Accent")
-		addPart("SideStrip", Vector3.new(0.34, 0.06, 1.2), CFrame.new(0, 0.08, -0.25), "Accent")
-		if id == "PaintballGun" then
-			addPart("Hopper", Vector3.new(0.36, 0.36, 0.44), CFrame.new(0.16, 0.34, -0.35), "Accent", nil, nil, Enum.PartType.Ball)
-		end
-		addMuzzleAt = Vector3.new(0, 0.05, -2.25)
-	elseif id == "Handgun" or id == "Revolver" or id == "Uzi" or id == "FlareGun" then
-		local slideLen = if id == "Uzi" then 1.05 elseif id == "Revolver" then 0.95 else 0.88
-		addPart("Slide", Vector3.new(0.22, 0.24, slideLen), CFrame.new(0, 0.08, -0.15), "Primary")
-		addPart("Frame", Vector3.new(0.20, 0.16, slideLen * 0.82), CFrame.new(0, -0.06, -0.08), "Secondary")
-		addPart("Grip", Vector3.new(0.20, 0.46, 0.24), CFrame.new(0, -0.30, 0.20) * CFrame.Angles(math.rad(-18), 0, 0), "Secondary")
-		addPart("AccentRail", Vector3.new(0.24, 0.05, slideLen * 0.75), CFrame.new(0, 0.14, -0.15), "Accent")
-		if id == "Revolver" then
-			addPart("Cylinder", Vector3.new(0.28, 0.28, 0.28), CFrame.new(0, 0.04, 0.02), "Secondary", nil, Enum.Material.Metal, Enum.PartType.Cylinder)
-		elseif id == "Uzi" then
-			addPart("ExtMag", Vector3.new(0.15, 0.64, 0.18), CFrame.new(0, -0.45, 0.18), "Secondary")
-		end
-		addMuzzleAt = Vector3.new(0, 0.08, -0.15 - slideLen * 0.5 - 0.12)
-	elseif id == "Bow" then
-		addPart("Riser", Vector3.new(0.16, 0.55, 0.18), CFrame.new(-0.15, 0, -0.35), "Primary")
-		addPart("UpperLimb", Vector3.new(0.12, 0.85, 0.14), CFrame.new(-0.15, 0.62, -0.18) * CFrame.Angles(math.rad(-22), 0, 0), "Primary")
-		addPart("LowerLimb", Vector3.new(0.12, 0.85, 0.14), CFrame.new(-0.15, -0.62, -0.18) * CFrame.Angles(math.rad(22), 0, 0), "Primary")
-		addPart("BowString", Vector3.new(0.03, 1.85, 0.03), CFrame.new(-0.15, 0, 0.06), "Accent")
-		addPart("ArrowShaft", Vector3.new(0.05, 0.05, 1.45), CFrame.new(-0.12, 0.06, -0.45), "Secondary")
-		addPart("ArrowTip", Vector3.new(0.12, 0.12, 0.22), CFrame.new(-0.12, 0.06, -1.22), "Accent")
-	elseif id == "Daggers" then
-		addPart("BladeR", Vector3.new(0.08, 0.18, 0.95), CFrame.new(0.12, 0.05, -0.35), "Accent")
-		addPart("HiltR", Vector3.new(0.14, 0.14, 0.34), CFrame.new(0.12, 0.05, 0.28), "Primary")
-		addPart("BladeL", Vector3.new(0.08, 0.18, 0.95), CFrame.new(-1.35, 0.05, -0.25), "Accent")
-		addPart("HiltL", Vector3.new(0.14, 0.14, 0.34), CFrame.new(-1.35, 0.05, 0.38), "Primary")
-	elseif id == "Katana" then
-		addPart("Handle", Vector3.new(0.14, 0.16, 0.65), CFrame.new(0, -0.1, 0.45), "Secondary")
-		addPart("TsubaGuard", Vector3.new(0.32, 0.32, 0.08), CFrame.new(0, -0.1, 0.10), "Accent")
-		addPart("BladeCore", Vector3.new(0.06, 0.18, 2.25), CFrame.new(0, -0.06, -1.05), "Primary")
-		addPart("BladeEdge", Vector3.new(0.08, 0.06, 2.28), CFrame.new(0, 0.04, -1.06), "Accent")
-	elseif id == "Scythe" then
-		addPart("Pole", Vector3.new(0.14, 0.14, 2.55), CFrame.new(0, -0.15, -0.35), "Secondary")
-		addPart("ScytheBlade1", Vector3.new(1.05, 0.26, 0.12), CFrame.new(-0.48, 0.05, -1.55) * CFrame.Angles(0, math.rad(18), 0), "Primary")
-		addPart("ScytheEdge", Vector3.new(1.12, 0.10, 0.14), CFrame.new(-0.50, 0.16, -1.56) * CFrame.Angles(0, math.rad(18), 0), "Accent")
-	elseif id == "Chainsaw" then
-		addPart("EngineBody", Vector3.new(0.48, 0.44, 0.85), CFrame.new(0, -0.08, 0.25), "Primary")
-		addPart("TopBar", Vector3.new(0.46, 0.08, 0.10), CFrame.new(0, 0.22, 0.2), "Secondary")
-		addPart("GuideBar", Vector3.new(0.12, 0.32, 1.55), CFrame.new(0, -0.05, -0.92), "Secondary")
-		addPart("SawChain", Vector3.new(0.15, 0.36, 1.60), CFrame.new(0, -0.05, -0.92), "Accent")
-	elseif id == "Fists" then
-		addPart("RightGlove", Vector3.new(0.42, 0.42, 0.52), CFrame.new(0.08, -0.05, -0.15), "Primary")
-		addPart("RightKnuckle", Vector3.new(0.44, 0.12, 0.16), CFrame.new(0.08, 0.06, -0.38), "Accent")
-		addPart("LeftGlove", Vector3.new(0.42, 0.42, 0.52), CFrame.new(-1.55, -0.05, -0.05), "Primary")
-		addPart("LeftKnuckle", Vector3.new(0.44, 0.12, 0.16), CFrame.new(-1.55, 0.06, -0.28), "Accent")
-	elseif id == "Trowel" then
-		addPart("WoodGrip", Vector3.new(0.16, 0.16, 0.52), CFrame.new(0, -0.1, 0.28), "Secondary", Color3.fromRGB(130, 88, 52), Enum.Material.Wood)
-		addPart("Neck", Vector3.new(0.10, 0.10, 0.25), CFrame.new(0, -0.05, -0.08), "Secondary")
-		addPart("TrowelBlade", Vector3.new(0.48, 0.08, 0.72), CFrame.new(0, -0.04, -0.52), "Primary")
-		addPart("BladeTrim", Vector3.new(0.50, 0.09, 0.10), CFrame.new(0, -0.04, -0.84), "Accent")
-	elseif id == "Medkit" then
-		addPart("MedBox", Vector3.new(0.68, 0.52, 0.36), CFrame.new(0, -0.05, -0.15), "Primary", Color3.fromRGB(240, 244, 248))
-		addPart("CrossH", Vector3.new(0.32, 0.10, 0.38), CFrame.new(0, -0.05, -0.15), "Accent", Color3.fromRGB(255, 56, 72))
-		addPart("CrossV", Vector3.new(0.10, 0.32, 0.38), CFrame.new(0, -0.05, -0.15), "Accent", Color3.fromRGB(255, 56, 72))
-	elseif id == "Satchel" then
-		addPart("C4Pack", Vector3.new(0.56, 0.24, 0.44), CFrame.new(0, -0.08, -0.15), "Primary")
-		addPart("C4Led", Vector3.new(0.12, 0.08, 0.12), CFrame.new(0.12, 0.06, -0.15), "Accent", Color3.fromRGB(255, 45, 55))
-	elseif id == "WarHorn" then
-		addPart("HornBase", Vector3.new(0.24, 0.24, 0.55), CFrame.new(0, -0.05, 0.1), "Primary")
-		addPart("HornBell", Vector3.new(0.48, 0.48, 0.45), CFrame.new(0, 0.08, -0.35), "Accent")
-	else
-		-- Grenade / Flashbang / SmokeGrenade / Molotov
-		addPart("Canister", Vector3.new(0.36, 0.52, 0.36), CFrame.new(0, -0.04, -0.15), "Primary", nil, nil, Enum.PartType.Cylinder)
-		addPart("Band", Vector3.new(0.38, 0.12, 0.38), CFrame.new(0, 0.04, -0.15), "Accent")
-		addPart("Cap", Vector3.new(0.18, 0.14, 0.18), CFrame.new(0, 0.28, -0.15), "Secondary")
-	end
-
-	-- Right Hand + Tactical Sleeve (skip for dual-glove Fists)
-	if id ~= "Fists" then
-		addPart("RightHand", Vector3.new(0.30, 0.30, 0.52), CFrame.new(0.06, -0.34, 0.42), "Hand")
-		addPart("RightSleeve", Vector3.new(0.34, 0.34, 0.55), CFrame.new(0.10, -0.44, 0.90), "Secondary")
-		-- Support Left Hand for 2-handed rifles/shotgun/sniper/minigun
-		if id == "AssaultRifle" or id == "BurstRifle" or id == "Sniper" or id == "Shotgun" or id == "Minigun" or id == "PaintballGun" then
-			addPart("LeftHand", Vector3.new(0.28, 0.28, 0.48), CFrame.new(-0.22, -0.22, -0.82), "Hand")
-		end
-	end
-
-	-- Muzzle Flash Part + PointLight for firearms
-	if addMuzzleAt then
-		local mf = addPart("MuzzleFlash", Vector3.new(0.55, 0.55, 0.55), CFrame.new(addMuzzleAt), "Muzzle", Color3.fromRGB(255, 225, 110), Enum.Material.Neon, Enum.PartType.Ball)
-		local light = Instance.new("PointLight")
-		light.Color = Color3.fromRGB(255, 200, 95)
-		light.Brightness = 3.5
-		light.Range = 12
-		light.Enabled = false
-		light.Parent = mf
-		muzzleFlashPart = mf
-		muzzleLight = light
-	end
-
-	vm.PrimaryPart = rootAnchor
+	local vm, builtParts, mfPart, mfLight = WeaponModelBuilder.Build(spec.Id, currentSkinId, true)
+	vmParts = builtParts
+	muzzleFlashPart = mfPart
+	muzzleLight = mfLight
 	vm.Parent = cam
 	viewModel = vm
 end

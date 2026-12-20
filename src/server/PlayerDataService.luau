@@ -84,7 +84,7 @@ local function createDefaultProfile(): PlayerProfile
 		TotalWins = 0,
 		UnlockedWeapons = unlocked,
 		UnlockedSkins = unlockedSkins,
-		EquippedSkin = "CyberCyan",
+		EquippedSkin = "ViceSunset",
 		Loadout = {
 			Primary = Config.DefaultLoadout.Primary,
 			Secondary = Config.DefaultLoadout.Secondary,

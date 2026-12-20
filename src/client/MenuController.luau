@@ -2,6 +2,7 @@
 -- Handles Weapon Shop & Loadout UI (B key / Pre-round LOADOUT_SELECT), Daily Tasks, Map Vote UI, Round Banners, Match Summary & Server Announcements
 
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,6 +11,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local WeaponsData = require(Shared:WaitForChild("WeaponsData"))
 local SkinsData = require(Shared:WaitForChild("SkinsData"))
+local WeaponModelBuilder = require(Shared:WaitForChild("WeaponModelBuilder"))
+local AssetIds = require(Shared:WaitForChild("AssetIds"))
 local MapsData = require(Shared:WaitForChild("MapsData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
@@ -36,6 +39,9 @@ local lockInBtn: TextButton
 local closeShopBtn: TextButton
 local tabButtons: { [string]: TextButton } = {}
 local weaponGrid: ScrollingFrame
+local previewViewport: ViewportFrame
+local previewModel: Model? = nil
+local previewAngle = 0
 local detailTitle: TextLabel, detailDesc: TextLabel, detailSpecial: TextLabel
 local barDmg: Frame, barRate: Frame, barMob: Frame
 local actionBtn: TextButton
@@ -57,7 +63,7 @@ local announcementLabel: TextLabel
 local playerProfile: any = nil
 local currentTab = "Primary"
 local selectedWeaponId = "AssaultRifle"
-local selectedSkinId = "CyberCyan"
+local selectedSkinId = "ViceSunset"
 local isShopOpen = false
 local isPreRoundSelect = false
 local isMapVoteOpen = false
@@ -88,10 +94,17 @@ local function refreshMouseLock()
 	deps.WeaponController.SetMenuOpen(anyOpen)
 end
 
+local function update3DShowcase(weaponId: string, skinId: string)
+	if not previewViewport then return end
+	previewModel = WeaponModelBuilder.PopulateViewport(previewViewport, weaponId, skinId, 3.0)
+	previewAngle = 0
+end
+
 local function refreshDetailPane()
 	if currentTab == "Skins" then
 		local skin = SkinsData.Get(selectedSkinId)
 		if not skin then return end
+		update3DShowcase(selectedWeaponId, skin.Id)
 		local rarityCol = (SkinsData.RarityColors :: any)[skin.Rarity] or Config.Colors.TeamA
 		detailTitle.Text = skin.Name
 		detailTitle.TextColor3 = rarityCol
@@ -122,6 +135,8 @@ local function refreshDetailPane()
 
 	local spec = WeaponsData.Get(selectedWeaponId)
 	if not spec then return end
+	local activeSkin = (playerProfile and playerProfile.EquippedSkin) or "ViceSunset"
+	update3DShowcase(spec.Id, activeSkin)
 
 	detailTitle.Text = spec.Name
 	detailTitle.TextColor3 = Config.Colors.TeamA
@@ -446,66 +461,103 @@ local function buildShopUI(parent: ScreenGui)
 	gridLayout.CellPadding = UDim2.fromOffset(12, 12)
 	gridLayout.Parent = weaponGrid
 
-	-- Right Detail Pane
+	-- Right Detail Pane (with LIVE 3D Rotating GTA 6 Weapon & Skin Showcase!)
 	local detailPane = Instance.new("Frame")
-	detailPane.Size = UDim2.fromOffset(252, 278)
+	detailPane.Size = UDim2.fromOffset(252, 308)
 	detailPane.Position = UDim2.fromOffset(548, 106)
-	detailPane.BackgroundColor3 = Config.Colors.BgCard
+	detailPane.BackgroundColor3 = Color3.fromRGB(28, 18, 44)
 	detailPane.BorderSizePixel = 0
-	makeCorner(detailPane, 10)
-	makeStroke(detailPane, Color3.fromRGB(60, 72, 95), 1.5)
+	makeCorner(detailPane, 12)
+	makeStroke(detailPane, Color3.fromRGB(255, 85, 165), 1.8)
 	detailPane.Parent = shopFrame
 
+	local showcaseBox = Instance.new("Frame")
+	showcaseBox.Size = UDim2.new(1, -16, 0, 96)
+	showcaseBox.Position = UDim2.fromOffset(8, 8)
+	showcaseBox.BackgroundColor3 = Color3.fromRGB(36, 18, 56)
+	showcaseBox.BorderSizePixel = 0
+	makeCorner(showcaseBox, 9)
+	makeStroke(showcaseBox, Color3.fromRGB(0, 240, 255), 1.4)
+	showcaseBox.Parent = detailPane
+
+	local showcaseGrad = Instance.new("UIGradient")
+	showcaseGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(165, 36, 118)),
+		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(68, 24, 96)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 56, 86)),
+	})
+	showcaseGrad.Rotation = 135
+	showcaseGrad.Parent = showcaseBox
+
+	local backdropId = AssetIds.GetUIImage("ShowcaseBackdrop")
+	if backdropId then
+		local bgImg = Instance.new("ImageLabel")
+		bgImg.Size = UDim2.fromScale(1, 1)
+		bgImg.BackgroundTransparency = 1
+		bgImg.Image = backdropId
+		bgImg.ScaleType = Enum.ScaleType.Crop
+		bgImg.ZIndex = 1
+		makeCorner(bgImg, 9)
+		bgImg.Parent = showcaseBox
+	end
+
+	previewViewport = Instance.new("ViewportFrame")
+	previewViewport.Name = "Showcase3D"
+	previewViewport.Size = UDim2.fromScale(1, 1)
+	previewViewport.BackgroundTransparency = 1
+	previewViewport.ZIndex = 2
+	previewViewport.Parent = showcaseBox
+
 	detailTitle = Instance.new("TextLabel")
-	detailTitle.Size = UDim2.new(1, -20, 0, 30)
-	detailTitle.Position = UDim2.fromOffset(10, 10)
+	detailTitle.Size = UDim2.new(1, -20, 0, 24)
+	detailTitle.Position = UDim2.fromOffset(10, 108)
 	detailTitle.BackgroundTransparency = 1
 	detailTitle.Font = Enum.Font.GothamBlack
 	detailTitle.Text = "Assault Rifle"
-	detailTitle.TextColor3 = Config.Colors.TeamA
-	detailTitle.TextSize = 20
+	detailTitle.TextColor3 = Color3.fromRGB(0, 245, 255)
+	detailTitle.TextSize = 18
 	detailTitle.TextXAlignment = Enum.TextXAlignment.Left
 	detailTitle.Parent = detailPane
 
 	detailDesc = Instance.new("TextLabel")
-	detailDesc.Size = UDim2.new(1, -20, 0, 50)
-	detailDesc.Position = UDim2.fromOffset(10, 42)
+	detailDesc.Size = UDim2.new(1, -20, 0, 34)
+	detailDesc.Position = UDim2.fromOffset(10, 132)
 	detailDesc.BackgroundTransparency = 1
 	detailDesc.Font = Enum.Font.Gotham
 	detailDesc.Text = ""
 	detailDesc.TextColor3 = Config.Colors.TextMuted
-	detailDesc.TextSize = 13
+	detailDesc.TextSize = 11
 	detailDesc.TextWrapped = true
 	detailDesc.TextXAlignment = Enum.TextXAlignment.Left
 	detailDesc.TextYAlignment = Enum.TextYAlignment.Top
 	detailDesc.Parent = detailPane
 
 	detailSpecial = Instance.new("TextLabel")
-	detailSpecial.Size = UDim2.new(1, -20, 0, 22)
-	detailSpecial.Position = UDim2.fromOffset(10, 94)
+	detailSpecial.Size = UDim2.new(1, -20, 0, 18)
+	detailSpecial.Position = UDim2.fromOffset(10, 166)
 	detailSpecial.BackgroundTransparency = 1
 	detailSpecial.Font = Enum.Font.GothamBold
 	detailSpecial.Text = "★ 特色"
-	detailSpecial.TextColor3 = Config.Colors.Gold
-	detailSpecial.TextSize = 13
+	detailSpecial.TextColor3 = Color3.fromRGB(255, 195, 65)
+	detailSpecial.TextSize = 11
 	detailSpecial.TextXAlignment = Enum.TextXAlignment.Left
 	detailSpecial.Parent = detailPane
 
 	local function makeStatBar(labelText: string, yPos: number, col: Color3): Frame
 		local lbl = Instance.new("TextLabel")
-		lbl.Size = UDim2.fromOffset(75, 18)
+		lbl.Size = UDim2.fromOffset(75, 16)
 		lbl.Position = UDim2.fromOffset(10, yPos)
 		lbl.BackgroundTransparency = 1
 		lbl.Font = Enum.Font.GothamBold
 		lbl.Text = labelText
 		lbl.TextColor3 = Config.Colors.TextPrimary
-		lbl.TextSize = 12
+		lbl.TextSize = 11
 		lbl.TextXAlignment = Enum.TextXAlignment.Left
 		lbl.Parent = detailPane
 
 		local bg = Instance.new("Frame")
-		bg.Size = UDim2.fromOffset(145, 10)
-		bg.Position = UDim2.fromOffset(92, yPos + 4)
+		bg.Size = UDim2.fromOffset(145, 9)
+		bg.Position = UDim2.fromOffset(92, yPos + 3)
 		bg.BackgroundColor3 = Config.Colors.BgDark
 		bg.BorderSizePixel = 0
 		makeCorner(bg, 4)
@@ -520,21 +572,34 @@ local function buildShopUI(parent: ScreenGui)
 		return fill
 	end
 
-	barDmg = makeStatBar("DAMAGE", 126, Config.Colors.TeamB)
-	barRate = makeStatBar("FIRE RATE", 152, Config.Colors.Gold)
-	barMob = makeStatBar("MOBILITY", 178, Config.Colors.TeamA)
+	barDmg = makeStatBar("DAMAGE", 188, Color3.fromRGB(255, 72, 145))
+	barRate = makeStatBar("FIRE RATE", 208, Color3.fromRGB(255, 175, 55))
+	barMob = makeStatBar("MOBILITY", 228, Color3.fromRGB(0, 240, 255))
 
 	actionBtn = Instance.new("TextButton")
-	actionBtn.Size = UDim2.new(1, -20, 0, 42)
-	actionBtn.Position = UDim2.new(0, 10, 1, -54)
+	actionBtn.Size = UDim2.new(1, -20, 0, 40)
+	actionBtn.Position = UDim2.new(0, 10, 1, -48)
 	actionBtn.BackgroundColor3 = Config.Colors.TeamA
 	actionBtn.Font = Enum.Font.GothamBlack
 	actionBtn.Text = "EQUIP"
 	actionBtn.TextColor3 = Config.Colors.BgDark
-	actionBtn.TextSize = 16
+	actionBtn.TextSize = 15
 	actionBtn.BorderSizePixel = 0
-	makeCorner(actionBtn, 8)
+	makeCorner(actionBtn, 9)
 	actionBtn.Parent = detailPane
+
+	-- Smooth 360-degree live rotation of the 3D Showcase weapon while shop is open
+	RunService.RenderStepped:Connect(function(dt: number)
+		if isShopOpen and previewModel and previewModel.Parent and previewViewport and previewViewport.CurrentCamera then
+			previewAngle += dt * 1.15
+			local d = 3.0
+			local cam = previewViewport.CurrentCamera
+			cam.CFrame = CFrame.lookAt(
+				Vector3.new(math.cos(previewAngle) * d, d * 0.30, math.sin(previewAngle) * d),
+				Vector3.new(0, 0, -0.25)
+			)
+		end
+	end)
 
 	actionBtn.MouseButton1Click:Connect(function()
 		if not playerProfile then return end
@@ -602,11 +667,12 @@ local function buildShopUI(parent: ScreenGui)
 
 	-- Daily Tasks Panel (bottom-right of Shop)
 	dailyTasksFrame = Instance.new("Frame")
-	dailyTasksFrame.Size = UDim2.fromOffset(252, 108)
-	dailyTasksFrame.Position = UDim2.fromOffset(548, 394)
-	dailyTasksFrame.BackgroundColor3 = Config.Colors.BgCard
+	dailyTasksFrame.Size = UDim2.fromOffset(252, 88)
+	dailyTasksFrame.Position = UDim2.fromOffset(548, 420)
+	dailyTasksFrame.BackgroundColor3 = Color3.fromRGB(28, 18, 44)
 	dailyTasksFrame.BorderSizePixel = 0
 	makeCorner(dailyTasksFrame, 10)
+	makeStroke(dailyTasksFrame, Color3.fromRGB(255, 165, 55), 1.2)
 	dailyTasksFrame.Parent = shopFrame
 
 	local dtHeader = Instance.new("TextLabel")

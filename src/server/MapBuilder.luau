@@ -107,18 +107,41 @@ local function createBillboard(parent: BasePart, text: string, subtext: string, 
 end
 
 local function setupLighting()
-	Lighting.ClockTime = 14
-	Lighting.Brightness = 2.2
+	-- GTA 6 Vice City Sunset Atmosphere (vibrant Miami dusk: magenta-amber-cyan high contrast)
+	Lighting.ClockTime = 17.45
+	Lighting.Brightness = 2.6
 	Lighting.GlobalShadows = true
-	Lighting.Ambient = Color3.fromRGB(78, 84, 98)
-	Lighting.OutdoorAmbient = Color3.fromRGB(115, 124, 142)
+	Lighting.Ambient = Color3.fromRGB(130, 108, 145)
+	Lighting.OutdoorAmbient = Color3.fromRGB(178, 142, 168)
+	Lighting.ColorShift_Top = Color3.fromRGB(255, 168, 130)
+	Lighting.ColorShift_Bottom = Color3.fromRGB(110, 95, 165)
 
 	if not Lighting:FindFirstChildOfClass("BloomEffect") then
 		local bloom = Instance.new("BloomEffect")
-		bloom.Intensity = 0.35
-		bloom.Size = 20
-		bloom.Threshold = 1.2
+		bloom.Intensity = 0.45
+		bloom.Size = 24
+		bloom.Threshold = 1.05
 		bloom.Parent = Lighting
+	end
+
+	if not Lighting:FindFirstChildOfClass("ColorCorrectionEffect") then
+		local cc = Instance.new("ColorCorrectionEffect")
+		cc.Brightness = 0.04
+		cc.Contrast = 0.14
+		cc.Saturation = 0.22
+		cc.TintColor = Color3.fromRGB(255, 240, 246)
+		cc.Parent = Lighting
+	end
+
+	if not Lighting:FindFirstChildOfClass("Atmosphere") then
+		local atm = Instance.new("Atmosphere")
+		atm.Density = 0.24
+		atm.Offset = 0.15
+		atm.Color = Color3.fromRGB(255, 175, 195)
+		atm.Decay = Color3.fromRGB(140, 88, 175)
+		atm.Glare = 0.25
+		atm.Haze = 1.6
+		atm.Parent = Lighting
 	end
 end
 

@@ -3,17 +3,17 @@
     <Properties>
       <string name="Name">Lighting</string>
       <Color3 name="Ambient">
-        <R>0.3</R>
-        <G>0.32</G>
-        <B>0.38</B>
+        <R>0.51</R>
+        <G>0.42</G>
+        <B>0.57</B>
       </Color3>
-      <float name="Brightness">2.2</float>
-      <float name="ClockTime">14</float>
+      <float name="Brightness">2.6</float>
+      <float name="ClockTime">17.45</float>
       <bool name="GlobalShadows">true</bool>
       <Color3 name="OutdoorAmbient">
-        <R>0.45</R>
-        <G>0.48</G>
-        <B>0.55</B>
+        <R>0.7</R>
+        <G>0.56</G>
+        <B>0.66</B>
       </Color3>
       <token name="Technology">3</token>
     </Properties>
@@ -27,6 +27,57 @@
         <string name="Name">Shared</string>
       </Properties>
       <Item class="ModuleScript" referent="3">
+        <Properties>
+          <string name="Name">AssetIds</string>
+          <string name="Source"><![CDATA[--!strict
+-- GTA 6 x RIVALS Custom Art Asset Registry (ReplicatedStorage.Shared.AssetIds)
+-- 使用方式：
+-- 1. 在 Roblox Studio 開啟「素材管理員 (Asset Manager) → Images → 批次匯入 (Bulk Import)」
+-- 2. 全選本專案 assets/gta6/ 資料夾中的 6 張高畫質 GTA 6 風格圖片匯入
+-- 3. 將取得的 rbxassetid:// 編號貼到下方對應欄位，全遊戲 3D 武器貼圖與 GTA6 介面背景就會自動啟用！
+-- （即使尚未匯入留空 ""，遊戲也會自動使用內建 GTA 6 霓虹漸層與 3D ViewportFrame 渲染，絕不報錯）
+
+local AssetIds = {}
+
+AssetIds.Skins = {
+	-- 對應 assets/gta6/skin_vice_sunset.jpg
+	ViceSunset = "",
+	-- 對應 assets/gta6/skin_miami_cyber.jpg
+	CyberCyan = "",
+	-- 對應 assets/gta6/skin_cartel_gold.jpg
+	GoldPlated = "",
+	-- 對應 assets/gta6/skin_vice_magma.jpg
+	ObsidianMagma = "",
+}
+
+AssetIds.UI = {
+	-- 對應 assets/gta6/ui_gta6_banner.jpg（商店標題橫幅與頂部背景）
+	HeaderBanner = "",
+	-- 對應 assets/gta6/ui_gta6_showcase_bg.jpg（商店右側 3D 武器展示台背景）
+	ShowcaseBackdrop = "",
+}
+
+function AssetIds.GetSkinTexture(skinId: string): string?
+	local id = (AssetIds.Skins :: any)[skinId]
+	if type(id) == "string" and id ~= "" then
+		return id
+	end
+	return nil
+end
+
+function AssetIds.GetUIImage(key: string): string?
+	local id = (AssetIds.UI :: any)[key]
+	if type(id) == "string" and id ~= "" then
+		return id
+	end
+	return nil
+end
+
+return AssetIds
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="4">
         <Properties>
           <string name="Name">Config</string>
           <string name="Source"><![CDATA[--!strict
@@ -174,7 +225,7 @@ return Config
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="4">
+      <Item class="ModuleScript" referent="5">
         <Properties>
           <string name="Name">MapsData</string>
           <string name="Source"><![CDATA[--!strict
@@ -505,7 +556,7 @@ return MapsData
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="5">
+      <Item class="ModuleScript" referent="6">
         <Properties>
           <string name="Name">Remotes</string>
           <string name="Source"><![CDATA[--!strict
@@ -629,7 +680,7 @@ return Remotes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="6">
+      <Item class="ModuleScript" referent="7">
         <Properties>
           <string name="Name">SkinsData</string>
           <string name="Source"><![CDATA[--!strict
@@ -675,20 +726,35 @@ SkinsData.Skins = {
 		AccentMaterial = Enum.Material.Neon,
 		Reflectance = 0.05,
 	},
+	ViceSunset = {
+		Id = "ViceSunset",
+		Name = "Vice Sunset (GTA6)",
+		Rarity = "Mythic",
+		Cost = 0,
+		Description = "免費贈送！GTA 6 邁阿密霓虹日落限定塗裝：炙熱洋紅、落日橘與電光青動態流光。",
+		PrimaryColor = Color3.fromRGB(235, 58, 138),
+		SecondaryColor = Color3.fromRGB(48, 28, 72),
+		AccentColor = Color3.fromRGB(0, 245, 255),
+		Material = Enum.Material.SmoothPlastic,
+		AccentMaterial = Enum.Material.Neon,
+		Reflectance = 0.25,
+		AnimatedPulse = true,
+		PulseColor = Color3.fromRGB(255, 165, 55),
+	},
 	CyberCyan = {
 		Id = "CyberCyan",
-		Name = "Cyber Pulse",
+		Name = "Miami Cyber",
 		Rarity = "Rare",
 		Cost = 0,
-		Description = "免費贈送！深藍碳纖機身搭配高亮度賽博霓虹青光條。",
-		PrimaryColor = Color3.fromRGB(20, 32, 48),
-		SecondaryColor = Color3.fromRGB(12, 18, 28),
+		Description = "免費贈送！邁阿密午夜靛藍碳纖搭配霓虹青粉雙色脈動光條。",
+		PrimaryColor = Color3.fromRGB(44, 62, 108),
+		SecondaryColor = Color3.fromRGB(24, 30, 54),
 		AccentColor = Color3.fromRGB(0, 245, 255),
-		Material = Enum.Material.Metal,
+		Material = Enum.Material.SmoothPlastic,
 		AccentMaterial = Enum.Material.Neon,
-		Reflectance = 0.18,
+		Reflectance = 0.20,
 		AnimatedPulse = true,
-		PulseColor = Color3.fromRGB(80, 255, 255),
+		PulseColor = Color3.fromRGB(255, 68, 175),
 	},
 	CrimsonFury = {
 		Id = "CrimsonFury",
@@ -831,8 +897,9 @@ SkinsData.Skins = {
 } :: { [string]: SkinSpec }
 
 SkinsData.Order = {
-	"Default",
+	"ViceSunset",
 	"CyberCyan",
+	"Default",
 	"CrimsonFury",
 	"EmeraldNeon",
 	"ArcticFrost",
@@ -853,7 +920,7 @@ return SkinsData
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="7">
+      <Item class="ModuleScript" referent="8">
         <Properties>
           <string name="Name">SoundData</string>
           <string name="Source"><![CDATA[--!strict
@@ -948,7 +1015,290 @@ return SoundData
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="8">
+      <Item class="ModuleScript" referent="9">
+        <Properties>
+          <string name="Name">WeaponModelBuilder</string>
+          <string name="Source"><![CDATA[--!strict
+-- Shared GTA 6 x RIVALS Detailed 3D Weapon Model Builder
+-- Used by both First-Person ViewModel (WeaponController) and live 3D ViewportFrame thumbnails (HUD Hotbar & Skins Shop Showcase).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local WeaponsData = require(Shared:WaitForChild("WeaponsData"))
+local SkinsData = require(Shared:WaitForChild("SkinsData"))
+local AssetIds = require(Shared:WaitForChild("AssetIds"))
+
+export type SubPartRecord = {
+	Part: BasePart,
+	Offset: CFrame,
+	Role: string, -- "Primary" | "Secondary" | "Accent" | "Muzzle" | "Barrel"
+	SpinOffset: Vector3?,
+}
+
+local WeaponModelBuilder = {}
+
+local ALL_FACES = {
+	Enum.NormalId.Front,
+	Enum.NormalId.Back,
+	Enum.NormalId.Left,
+	Enum.NormalId.Right,
+	Enum.NormalId.Top,
+	Enum.NormalId.Bottom,
+}
+
+local function applySkinTexture(part: BasePart, textureId: string)
+	for _, face in ipairs(ALL_FACES) do
+		local tex = Instance.new("Texture")
+		tex.Face = face
+		tex.Texture = textureId
+		tex.StudsPerTileU = 1.6
+		tex.StudsPerTileV = 1.6
+		tex.Transparency = 0.08
+		tex.Parent = part
+	end
+end
+
+-- Builds a bright, sleek, high-contrast GTA 6 x RIVALS 3D weapon model (no ugly floating block hand!)
+function WeaponModelBuilder.Build(
+	weaponId: string,
+	skinId: string?,
+	includeMuzzle: boolean?
+): (Model, { SubPartRecord }, BasePart?, PointLight?)
+	local spec = WeaponsData.Get(weaponId) or WeaponsData.Weapons.AssaultRifle
+	local skin = if skinId then (SkinsData.Get(skinId) or SkinsData.Skins.Default) else SkinsData.Skins.Default
+	local useSkin = (skin.Id ~= "Default")
+
+	local colPrimary = if useSkin then skin.PrimaryColor else Color3.fromRGB(230, 235, 245)
+	local colSecondary = if useSkin then skin.SecondaryColor else Color3.fromRGB(58, 66, 86)
+	local colAccent = if useSkin then skin.AccentColor else spec.AccentColor
+	local matPrimary = if useSkin then skin.Material else Enum.Material.SmoothPlastic
+	local matAccent = if useSkin then skin.AccentMaterial else Enum.Material.Neon
+	local refl = if useSkin then math.min(0.45, skin.Reflectance) else 0.12
+	local skinTexId = AssetIds.GetSkinTexture(skin.Id)
+
+	local vm = Instance.new("Model")
+	vm.Name = "Weapon3D_" .. spec.Id
+	local parts: { SubPartRecord } = {}
+	local muzzlePart: BasePart? = nil
+	local muzzleLight: PointLight? = nil
+
+	local function addPart(
+		name: string,
+		size: Vector3,
+		offset: CFrame,
+		role: string,
+		colorOverride: Color3?,
+		matOverride: Enum.Material?,
+		shape: Enum.PartType?,
+		spinOffset: Vector3?
+	): Part
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		if shape then
+			p.Shape = shape
+		end
+		if role == "Primary" then
+			p.Color = colorOverride or colPrimary
+			p.Material = matOverride or matPrimary
+			p.Reflectance = refl
+			if skinTexId and not colorOverride then
+				applySkinTexture(p, skinTexId)
+			end
+		elseif role == "Secondary" then
+			p.Color = colorOverride or colSecondary
+			p.Material = matOverride or Enum.Material.SmoothPlastic
+			p.Reflectance = refl * 0.4
+		elseif role == "Accent" then
+			p.Color = colorOverride or colAccent
+			p.Material = matOverride or matAccent
+		elseif role == "Muzzle" then
+			p.Color = colorOverride or Color3.fromRGB(255, 215, 100)
+			p.Material = Enum.Material.Neon
+			p.Transparency = 1
+		else
+			p.Color = colorOverride or colSecondary
+			p.Material = matOverride or Enum.Material.Metal
+			p.Reflectance = 0.25
+		end
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.CFrame = offset
+		p.Parent = vm
+		table.insert(parts, { Part = p, Offset = offset, Role = role, SpinOffset = spinOffset })
+		return p
+	end
+
+	-- Invisible root pivot
+	local rootAnchor = addPart("RootPivot", Vector3.new(0.1, 0.1, 0.1), CFrame.identity, "Secondary")
+	rootAnchor.Transparency = 1
+
+	local id = spec.Id
+	local muzzlePos: Vector3? = nil
+
+	if id == "Sniper" then
+		addPart("Receiver", Vector3.new(0.28, 0.32, 1.45), CFrame.new(0, 0, 0.05), "Primary")
+		addPart("UpperRail", Vector3.new(0.16, 0.08, 1.3), CFrame.new(0, 0.18, -0.05), "Secondary")
+		addPart("Stock", Vector3.new(0.24, 0.30, 0.95), CFrame.new(0, -0.04, 1.15), "Primary")
+		addPart("Barrel", Vector3.new(0.14, 0.14, 2.15), CFrame.new(0, 0.06, -1.7) * CFrame.Angles(0, math.rad(90), 0), "Secondary", nil, Enum.Material.Metal, Enum.PartType.Cylinder)
+		addPart("MuzzleBrake", Vector3.new(0.22, 0.20, 0.34), CFrame.new(0, 0.06, -2.85), "Accent")
+		addPart("ScopeTube", Vector3.new(1.15, 0.20, 0.20), CFrame.new(0, 0.34, -0.15) * CFrame.Angles(0, math.rad(90), 0), "Secondary", nil, Enum.Material.Metal, Enum.PartType.Cylinder)
+		addPart("ScopeRingF", Vector3.new(0.24, 0.24, 0.08), CFrame.new(0, 0.34, -0.72), "Accent")
+		addPart("ScopeRingB", Vector3.new(0.22, 0.22, 0.08), CFrame.new(0, 0.34, 0.42), "Accent")
+		addPart("SideAccent", Vector3.new(0.30, 0.06, 1.25), CFrame.new(0, 0.06, 0.0), "Accent")
+		addPart("Mag", Vector3.new(0.20, 0.40, 0.34), CFrame.new(0, -0.32, -0.15), "Secondary")
+		addPart("Grip", Vector3.new(0.20, 0.42, 0.22), CFrame.new(0, -0.30, 0.55) * CFrame.Angles(math.rad(-20), 0, 0), "Secondary")
+		muzzlePos = Vector3.new(0, 0.06, -3.12)
+	elseif id == "Shotgun" then
+		addPart("Receiver", Vector3.new(0.30, 0.32, 1.2), CFrame.new(0, 0, 0.1), "Primary")
+		addPart("Stock", Vector3.new(0.24, 0.32, 0.88), CFrame.new(0, -0.08, 1.02) * CFrame.Angles(math.rad(-8), 0, 0), "Primary")
+		addPart("Barrel", Vector3.new(1.55, 0.16, 0.16), CFrame.new(0, 0.10, -1.18) * CFrame.Angles(0, math.rad(90), 0), "Secondary", nil, Enum.Material.Metal, Enum.PartType.Cylinder)
+		addPart("UnderTube", Vector3.new(1.35, 0.13, 0.13), CFrame.new(0, -0.06, -1.08) * CFrame.Angles(0, math.rad(90), 0), "Secondary", nil, Enum.Material.Metal, Enum.PartType.Cylinder)
+		addPart("Pump", Vector3.new(0.28, 0.24, 0.72), CFrame.new(0, -0.07, -1.02), "Primary")
+		addPart("TrimStripe", Vector3.new(0.32, 0.06, 0.95), CFrame.new(0, 0.11, 0.08), "Accent")
+		addPart("Grip", Vector3.new(0.20, 0.40, 0.22), CFrame.new(0, -0.28, 0.54) * CFrame.Angles(math.rad(-22), 0, 0), "Secondary")
+		muzzlePos = Vector3.new(0, 0.10, -2.02)
+	elseif id == "Minigun" then
+		addPart("Housing", Vector3.new(0.62, 0.56, 1.1), CFrame.new(0, -0.08, 0.2), "Primary")
+		addPart("DrumMag", Vector3.new(0.56, 0.52, 0.56), CFrame.new(-0.22, -0.42, 0.1), "Secondary")
+		addPart("CarryBar", Vector3.new(0.10, 0.10, 0.82), CFrame.new(0, 0.34, 0.15), "Accent")
+		for i = 0, 2 do
+			local ang = math.rad(i * 120)
+			local ox, oy = math.cos(ang) * 0.16, math.sin(ang) * 0.16
+			addPart("Barrel_" .. i, Vector3.new(1.9, 0.11, 0.11), CFrame.new(ox, -0.08 + oy, -1.28) * CFrame.Angles(0, math.rad(90), 0), "Barrel", nil, Enum.Material.Metal, Enum.PartType.Cylinder, Vector3.new(ox, oy, -1.28))
+		end
+		addPart("Clamp", Vector3.new(0.46, 0.46, 0.14), CFrame.new(0, -0.08, -1.82), "Accent")
+		muzzlePos = Vector3.new(0, -0.08, -2.35)
+	elseif id == "AssaultRifle" or id == "BurstRifle" or id == "PaintballGun" then
+		addPart("Receiver", Vector3.new(0.28, 0.32, 1.28), CFrame.new(0, 0, 0.05), "Primary")
+		addPart("Handguard", Vector3.new(0.26, 0.26, 0.82), CFrame.new(0, 0.02, -0.92), "Primary")
+		addPart("Barrel", Vector3.new(0.76, 0.12, 0.12), CFrame.new(0, 0.05, -1.62) * CFrame.Angles(0, math.rad(90), 0), "Secondary", nil, Enum.Material.Metal, Enum.PartType.Cylinder)
+		addPart("MuzzleTip", Vector3.new(0.17, 0.17, 0.22), CFrame.new(0, 0.05, -2.02), "Accent")
+		addPart("Stock", Vector3.new(0.22, 0.28, 0.78), CFrame.new(0, -0.04, 1.0), "Secondary")
+		addPart("StockButt", Vector3.new(0.24, 0.34, 0.12), CFrame.new(0, -0.06, 1.38), "Accent")
+		addPart("Mag", Vector3.new(0.18, 0.52, 0.26), CFrame.new(0, -0.36, -0.22) * CFrame.Angles(math.rad(14), 0, 0), "Secondary")
+		addPart("Grip", Vector3.new(0.18, 0.40, 0.20), CFrame.new(0, -0.30, 0.42) * CFrame.Angles(math.rad(-20), 0, 0), "Secondary")
+		addPart("OpticHood", Vector3.new(0.22, 0.18, 0.32), CFrame.new(0, 0.25, 0.08), "Secondary")
+		addPart("OpticReticle", Vector3.new(0.05, 0.05, 0.04), CFrame.new(0, 0.26, 0.08), "Accent")
+		addPart("SideStripe", Vector3.new(0.30, 0.06, 1.15), CFrame.new(0, 0.06, -0.22), "Accent")
+		if id == "PaintballGun" then
+			addPart("Hopper", Vector3.new(0.36, 0.36, 0.44), CFrame.new(0.16, 0.32, -0.32), "Accent", nil, nil, Enum.PartType.Ball)
+		end
+		muzzlePos = Vector3.new(0, 0.05, -2.20)
+	elseif id == "Handgun" or id == "Revolver" or id == "Uzi" or id == "FlareGun" then
+		local slideLen = if id == "Uzi" then 1.02 elseif id == "Revolver" then 0.94 else 0.86
+		addPart("Slide", Vector3.new(0.20, 0.22, slideLen), CFrame.new(0, 0.08, -0.14), "Primary")
+		addPart("Frame", Vector3.new(0.18, 0.14, slideLen * 0.82), CFrame.new(0, -0.06, -0.08), "Secondary")
+		addPart("Grip", Vector3.new(0.18, 0.44, 0.22), CFrame.new(0, -0.28, 0.20) * CFrame.Angles(math.rad(-18), 0, 0), "Secondary")
+		addPart("TopAccent", Vector3.new(0.22, 0.05, slideLen * 0.78), CFrame.new(0, 0.14, -0.14), "Accent")
+		if id == "Revolver" then
+			addPart("Cylinder", Vector3.new(0.26, 0.26, 0.26), CFrame.new(0, 0.04, 0.02) * CFrame.Angles(0, math.rad(90), 0), "Secondary", nil, Enum.Material.Metal, Enum.PartType.Cylinder)
+		elseif id == "Uzi" then
+			addPart("ExtMag", Vector3.new(0.14, 0.60, 0.16), CFrame.new(0, -0.44, 0.18), "Secondary")
+		end
+		muzzlePos = Vector3.new(0, 0.08, -0.14 - slideLen * 0.5 - 0.12)
+	elseif id == "Bow" then
+		addPart("Riser", Vector3.new(0.16, 0.52, 0.18), CFrame.new(0, 0, -0.25), "Primary")
+		addPart("UpperLimb", Vector3.new(0.12, 0.82, 0.14), CFrame.new(0, 0.60, -0.08) * CFrame.Angles(math.rad(-22), 0, 0), "Primary")
+		addPart("LowerLimb", Vector3.new(0.12, 0.82, 0.14), CFrame.new(0, -0.60, -0.08) * CFrame.Angles(math.rad(22), 0, 0), "Primary")
+		addPart("String", Vector3.new(0.03, 1.8, 0.03), CFrame.new(0, 0, 0.16), "Accent")
+		addPart("Arrow", Vector3.new(0.05, 0.05, 1.4), CFrame.new(0.03, 0.05, -0.35), "Secondary")
+		addPart("ArrowHead", Vector3.new(0.12, 0.12, 0.22), CFrame.new(0.03, 0.05, -1.10), "Accent")
+	elseif id == "Daggers" then
+		addPart("Blade1", Vector3.new(0.07, 0.18, 0.96), CFrame.new(0.18, 0.04, -0.32), "Accent")
+		addPart("Hilt1", Vector3.new(0.13, 0.13, 0.34), CFrame.new(0.18, 0.04, 0.30), "Primary")
+		addPart("Blade2", Vector3.new(0.07, 0.18, 0.96), CFrame.new(-0.22, -0.04, -0.22), "Accent")
+		addPart("Hilt2", Vector3.new(0.13, 0.13, 0.34), CFrame.new(-0.22, -0.04, 0.40), "Primary")
+	elseif id == "Katana" then
+		addPart("Handle", Vector3.new(0.13, 0.15, 0.62), CFrame.new(0, -0.08, 0.45), "Secondary")
+		addPart("Tsuba", Vector3.new(0.30, 0.30, 0.08), CFrame.new(0, -0.08, 0.12), "Accent")
+		addPart("Blade", Vector3.new(0.06, 0.16, 2.2), CFrame.new(0, -0.04, -1.0), "Primary")
+		addPart("Edge", Vector3.new(0.08, 0.05, 2.24), CFrame.new(0, 0.05, -1.02), "Accent")
+	elseif id == "Scythe" then
+		addPart("Pole", Vector3.new(2.45, 0.13, 0.13), CFrame.new(0, -0.12, -0.30) * CFrame.Angles(0, math.rad(90), 0), "Secondary", nil, Enum.Material.Metal, Enum.PartType.Cylinder)
+		addPart("Blade", Vector3.new(1.05, 0.24, 0.11), CFrame.new(-0.46, 0.04, -1.50) * CFrame.Angles(0, math.rad(18), 0), "Primary")
+		addPart("BladeEdge", Vector3.new(1.12, 0.09, 0.13), CFrame.new(-0.48, 0.15, -1.52) * CFrame.Angles(0, math.rad(18), 0), "Accent")
+	elseif id == "Chainsaw" then
+		addPart("Engine", Vector3.new(0.44, 0.40, 0.80), CFrame.new(0, -0.06, 0.25), "Primary")
+		addPart("Handle", Vector3.new(0.42, 0.08, 0.10), CFrame.new(0, 0.20, 0.20), "Secondary")
+		addPart("Bar", Vector3.new(0.10, 0.28, 1.50), CFrame.new(0, -0.04, -0.88), "Secondary")
+		addPart("Chain", Vector3.new(0.14, 0.33, 1.55), CFrame.new(0, -0.04, -0.88), "Accent")
+	elseif id == "Fists" then
+		addPart("GloveR", Vector3.new(0.38, 0.38, 0.48), CFrame.new(0.24, -0.05, -0.12), "Primary")
+		addPart("KnuckleR", Vector3.new(0.40, 0.11, 0.15), CFrame.new(0.24, 0.06, -0.34), "Accent")
+		addPart("GloveL", Vector3.new(0.38, 0.38, 0.48), CFrame.new(-0.34, -0.05, -0.06), "Primary")
+		addPart("KnuckleL", Vector3.new(0.40, 0.11, 0.15), CFrame.new(-0.34, 0.06, -0.28), "Accent")
+	elseif id == "Trowel" then
+		addPart("Grip", Vector3.new(0.15, 0.15, 0.50), CFrame.new(0, -0.08, 0.28), "Secondary", Color3.fromRGB(165, 112, 68), Enum.Material.Wood)
+		addPart("Blade", Vector3.new(0.46, 0.07, 0.70), CFrame.new(0, -0.04, -0.48), "Primary")
+		addPart("Trim", Vector3.new(0.48, 0.08, 0.10), CFrame.new(0, -0.04, -0.80), "Accent")
+	elseif id == "Medkit" then
+		addPart("Box", Vector3.new(0.66, 0.50, 0.34), CFrame.new(0, -0.04, -0.10), "Primary", Color3.fromRGB(245, 248, 252))
+		addPart("CrossH", Vector3.new(0.30, 0.10, 0.36), CFrame.new(0, -0.04, -0.10), "Accent", Color3.fromRGB(255, 52, 82))
+		addPart("CrossV", Vector3.new(0.10, 0.30, 0.36), CFrame.new(0, -0.04, -0.10), "Accent", Color3.fromRGB(255, 52, 82))
+	elseif id == "Satchel" then
+		addPart("Pack", Vector3.new(0.54, 0.22, 0.42), CFrame.new(0, -0.06, -0.10), "Primary")
+		addPart("Led", Vector3.new(0.12, 0.08, 0.12), CFrame.new(0.12, 0.06, -0.10), "Accent", Color3.fromRGB(255, 45, 85))
+	elseif id == "WarHorn" then
+		addPart("Tube", Vector3.new(0.22, 0.22, 0.52), CFrame.new(0, -0.04, 0.10), "Primary")
+		addPart("Bell", Vector3.new(0.46, 0.46, 0.42), CFrame.new(0, 0.06, -0.32), "Accent")
+	else
+		addPart("Body", Vector3.new(0.50, 0.36, 0.36), CFrame.new(0, -0.04, -0.12) * CFrame.Angles(0, 0, math.rad(90)), "Primary", nil, nil, Enum.PartType.Cylinder)
+		addPart("Band", Vector3.new(0.12, 0.38, 0.38), CFrame.new(0, 0.04, -0.12) * CFrame.Angles(0, 0, math.rad(90)), "Accent", nil, nil, Enum.PartType.Cylinder)
+		addPart("Cap", Vector3.new(0.18, 0.14, 0.18), CFrame.new(0, 0.26, -0.12), "Secondary")
+	end
+
+	if includeMuzzle and muzzlePos then
+		local mf = addPart("MuzzleFlash", Vector3.new(0.50, 0.50, 0.50), CFrame.new(muzzlePos), "Muzzle", Color3.fromRGB(255, 210, 95), Enum.Material.Neon, Enum.PartType.Ball)
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 175, 80)
+		light.Brightness = 3.2
+		light.Range = 12
+		light.Enabled = false
+		light.Parent = mf
+		muzzlePart = mf
+		muzzleLight = light
+	end
+
+	vm.PrimaryPart = rootAnchor
+	return vm, parts, muzzlePart, muzzleLight
+end
+
+-- Helper to populate a ViewportFrame with a clean lit 3D weapon + skin preview
+function WeaponModelBuilder.PopulateViewport(viewport: ViewportFrame, weaponId: string, skinId: string?, camDist: number?): Model
+	for _, ch in ipairs(viewport:GetChildren()) do
+		if ch:IsA("Model") or ch:IsA("Camera") then
+			ch:Destroy()
+		end
+	end
+
+	viewport.Ambient = Color3.fromRGB(220, 210, 235)
+	viewport.LightColor = Color3.fromRGB(255, 220, 200)
+	viewport.LightDirection = Vector3.new(-1, -1, -1)
+
+	local model = WeaponModelBuilder.Build(weaponId, skinId, false)
+	model.Parent = viewport
+
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 38
+	local d = camDist or 3.3
+	cam.CFrame = CFrame.lookAt(Vector3.new(d * 0.72, d * 0.32, d * 0.65), Vector3.new(0, 0, -0.35))
+	cam.Parent = viewport
+	viewport.CurrentCamera = cam
+
+	return model
+end
+
+return WeaponModelBuilder
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="10">
         <Properties>
           <string name="Name">WeaponsData</string>
           <string name="Source"><![CDATA[--!strict
@@ -1831,15 +2181,15 @@ return WeaponsData
       </Item>
     </Item>
   </Item>
-  <Item class="ServerScriptService" referent="9">
+  <Item class="ServerScriptService" referent="11">
     <Properties>
       <string name="Name">ServerScriptService</string>
     </Properties>
-    <Item class="Folder" referent="10">
+    <Item class="Folder" referent="12">
       <Properties>
         <string name="Name">Server</string>
       </Properties>
-      <Item class="ModuleScript" referent="11">
+      <Item class="ModuleScript" referent="13">
         <Properties>
           <string name="Name">BotController</string>
           <string name="Source"><![CDATA[--!strict
@@ -2268,7 +2618,7 @@ return BotController
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="12">
+      <Item class="ModuleScript" referent="14">
         <Properties>
           <string name="Name">CombatServer</string>
           <string name="Source"><![CDATA[--!strict
@@ -3150,7 +3500,7 @@ return CombatServer
 ]]></string>
         </Properties>
       </Item>
-      <Item class="Script" referent="13">
+      <Item class="Script" referent="15">
         <Properties>
           <string name="Name">Main</string>
           <token name="RunContext">0</token>
@@ -3257,7 +3607,7 @@ print("[RIVALS] Server initialized successfully.")
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="14">
+      <Item class="ModuleScript" referent="16">
         <Properties>
           <string name="Name">MapBuilder</string>
           <string name="Source"><![CDATA[--!strict
@@ -3369,18 +3719,41 @@ local function createBillboard(parent: BasePart, text: string, subtext: string, 
 end
 
 local function setupLighting()
-	Lighting.ClockTime = 14
-	Lighting.Brightness = 2.2
+	-- GTA 6 Vice City Sunset Atmosphere (vibrant Miami dusk: magenta-amber-cyan high contrast)
+	Lighting.ClockTime = 17.45
+	Lighting.Brightness = 2.6
 	Lighting.GlobalShadows = true
-	Lighting.Ambient = Color3.fromRGB(78, 84, 98)
-	Lighting.OutdoorAmbient = Color3.fromRGB(115, 124, 142)
+	Lighting.Ambient = Color3.fromRGB(130, 108, 145)
+	Lighting.OutdoorAmbient = Color3.fromRGB(178, 142, 168)
+	Lighting.ColorShift_Top = Color3.fromRGB(255, 168, 130)
+	Lighting.ColorShift_Bottom = Color3.fromRGB(110, 95, 165)
 
 	if not Lighting:FindFirstChildOfClass("BloomEffect") then
 		local bloom = Instance.new("BloomEffect")
-		bloom.Intensity = 0.35
-		bloom.Size = 20
-		bloom.Threshold = 1.2
+		bloom.Intensity = 0.45
+		bloom.Size = 24
+		bloom.Threshold = 1.05
 		bloom.Parent = Lighting
+	end
+
+	if not Lighting:FindFirstChildOfClass("ColorCorrectionEffect") then
+		local cc = Instance.new("ColorCorrectionEffect")
+		cc.Brightness = 0.04
+		cc.Contrast = 0.14
+		cc.Saturation = 0.22
+		cc.TintColor = Color3.fromRGB(255, 240, 246)
+		cc.Parent = Lighting
+	end
+
+	if not Lighting:FindFirstChildOfClass("Atmosphere") then
+		local atm = Instance.new("Atmosphere")
+		atm.Density = 0.24
+		atm.Offset = 0.15
+		atm.Color = Color3.fromRGB(255, 175, 195)
+		atm.Decay = Color3.fromRGB(140, 88, 175)
+		atm.Glare = 0.25
+		atm.Haze = 1.6
+		atm.Parent = Lighting
 	end
 end
 
@@ -3664,7 +4037,7 @@ return MapBuilder
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="15">
+      <Item class="ModuleScript" referent="17">
         <Properties>
           <string name="Name">MatchManager</string>
           <string name="Source"><![CDATA[--!strict
@@ -4402,7 +4775,7 @@ return MatchManager
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="16">
+      <Item class="ModuleScript" referent="18">
         <Properties>
           <string name="Name">PlayerDataService</string>
           <string name="Source"><![CDATA[--!strict
@@ -4491,7 +4864,7 @@ local function createDefaultProfile(): PlayerProfile
 		TotalWins = 0,
 		UnlockedWeapons = unlocked,
 		UnlockedSkins = unlockedSkins,
-		EquippedSkin = "CyberCyan",
+		EquippedSkin = "ViceSunset",
 		Loadout = {
 			Primary = Config.DefaultLoadout.Primary,
 			Secondary = Config.DefaultLoadout.Secondary,
@@ -4912,17 +5285,17 @@ return PlayerDataService
       </Item>
     </Item>
   </Item>
-  <Item class="SoundService" referent="17">
+  <Item class="SoundService" referent="19">
     <Properties>
       <string name="Name">SoundService</string>
     </Properties>
   </Item>
-  <Item class="StarterGui" referent="18">
+  <Item class="StarterGui" referent="20">
     <Properties>
       <string name="Name">StarterGui</string>
     </Properties>
   </Item>
-  <Item class="StarterPlayer" referent="19">
+  <Item class="StarterPlayer" referent="21">
     <Properties>
       <string name="Name">StarterPlayer</string>
       <token name="CameraMode">1</token>
@@ -4930,15 +5303,15 @@ return PlayerDataService
       <bool name="CharacterUseJumpPower">false</bool>
       <float name="CharacterWalkSpeed">20</float>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="20">
+    <Item class="StarterPlayerScripts" referent="22">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="Folder" referent="21">
+      <Item class="Folder" referent="23">
         <Properties>
           <string name="Name">Client</string>
         </Properties>
-        <Item class="ModuleScript" referent="22">
+        <Item class="ModuleScript" referent="24">
           <Properties>
             <string name="Name">HUDController</string>
             <string name="Source"><![CDATA[--!strict
@@ -4953,6 +5326,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local WeaponsData = require(Shared:WaitForChild("WeaponsData"))
 local SkinsData = require(Shared:WaitForChild("SkinsData"))
+local WeaponModelBuilder = require(Shared:WaitForChild("WeaponModelBuilder"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local HUDController = {}
@@ -4991,8 +5365,8 @@ local ammoMagLabel: TextLabel, ammoResLabel: TextLabel, weaponNameLabel: TextLab
 local reloadBarBg: Frame, reloadBarFill: Frame
 local abilityLabel: TextLabel, abilityBarFill: Frame
 
--- Bottom Hotbar 1-4
-local hotbarSlots: { { Frame: Frame, NameLbl: TextLabel, Stroke: UIStroke, AccentBar: Frame } } = {}
+-- Bottom Hotbar 1-4 (with live 3D ViewportFrame weapon thumbnails!)
+local hotbarSlots: { { Frame: Frame, NameLbl: TextLabel, Stroke: UIStroke, AccentBar: Frame, Viewport: ViewportFrame, LastKey: string } } = {}
 
 -- Overlays
 local flashOverlay: Frame
@@ -5510,69 +5884,69 @@ local function buildBottomPanels(parent: ScreenGui)
 	abilityLabel.TextSize = 13
 	abilityLabel.Parent = abilityPanel
 
-	-- Bottom Center 1-4 RIVALS Hotbar
+	-- Bottom Center 1-4 GTA 6 x RIVALS Hotbar (with live 3D ViewportFrame weapon icons!)
 	local hotbar = Instance.new("Frame")
 	hotbar.Name = "Hotbar"
-	hotbar.Size = UDim2.fromOffset(512, 70)
-	hotbar.Position = UDim2.new(0.5, 0, 1, -18)
+	hotbar.Size = UDim2.fromOffset(476, 98)
+	hotbar.Position = UDim2.new(0.5, 0, 1, -16)
 	hotbar.AnchorPoint = Vector2.new(0.5, 1)
 	hotbar.BackgroundTransparency = 1
 	hotbar.Parent = parent
 
 	for i = 1, 4 do
 		local slot = Instance.new("Frame")
-		slot.Size = UDim2.fromOffset(118, 60)
-		slot.Position = UDim2.fromOffset((i - 1) * 130, 8)
-		slot.BackgroundColor3 = Config.Colors.BgDark
-		slot.BackgroundTransparency = 0.1
+		slot.Size = UDim2.fromOffset(110, 88)
+		slot.Position = UDim2.fromOffset((i - 1) * 122, 10)
+		slot.BackgroundColor3 = Color3.fromRGB(26, 18, 40)
+		slot.BackgroundTransparency = 0.22
 		slot.BorderSizePixel = 0
-		makeCorner(slot, 10)
-		makeGradient(slot, Color3.fromRGB(30, 38, 56), Color3.fromRGB(14, 18, 28), 90)
-		local st = makeStroke(slot, Color3.fromRGB(70, 84, 112), 1.6)
+		makeCorner(slot, 12)
+		makeGradient(slot, Color3.fromRGB(58, 28, 76), Color3.fromRGB(18, 16, 34), 135)
+		local st = makeStroke(slot, Color3.fromRGB(255, 110, 185), 1.6)
 		slot.Parent = hotbar
 
+		local vp = Instance.new("ViewportFrame")
+		vp.Name = "Icon3D"
+		vp.Size = UDim2.new(1, -8, 0, 56)
+		vp.Position = UDim2.fromOffset(4, 4)
+		vp.BackgroundTransparency = 1
+		vp.Parent = slot
+
 		local keyBadge = Instance.new("TextLabel")
-		keyBadge.Size = UDim2.fromOffset(22, 20)
+		keyBadge.Size = UDim2.fromOffset(20, 18)
 		keyBadge.Position = UDim2.fromOffset(6, 5)
-		keyBadge.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
-		keyBadge.BackgroundTransparency = 0.2
+		keyBadge.BackgroundColor3 = Color3.fromRGB(255, 72, 152)
+		keyBadge.BackgroundTransparency = 0.1
 		keyBadge.Font = Enum.Font.GothamBlack
 		keyBadge.Text = tostring(i)
-		keyBadge.TextColor3 = Config.Colors.Gold
-		keyBadge.TextSize = 13
+		keyBadge.TextColor3 = Color3.fromRGB(255, 255, 255)
+		keyBadge.TextSize = 12
+		keyBadge.ZIndex = 3
 		makeCorner(keyBadge, 5)
 		keyBadge.Parent = slot
 
-		local catLbl = Instance.new("TextLabel")
-		catLbl.Size = UDim2.new(1, -34, 0, 16)
-		catLbl.Position = UDim2.fromOffset(32, 6)
-		catLbl.BackgroundTransparency = 1
-		catLbl.Font = Enum.Font.GothamBold
-		catLbl.Text = string.upper(Config.SlotNames[i])
-		catLbl.TextColor3 = Config.Colors.TextMuted
-		catLbl.TextSize = 10
-		catLbl.TextXAlignment = Enum.TextXAlignment.Left
-		catLbl.Parent = slot
-
 		local nameLbl = Instance.new("TextLabel")
-		nameLbl.Size = UDim2.new(1, -14, 0, 24)
-		nameLbl.Position = UDim2.fromOffset(7, 26)
+		nameLbl.Size = UDim2.new(1, -12, 0, 18)
+		nameLbl.Position = UDim2.new(0, 6, 1, -24)
 		nameLbl.BackgroundTransparency = 1
 		nameLbl.Font = Enum.Font.GothamBlack
 		nameLbl.Text = Config.SlotNames[i]
-		nameLbl.TextColor3 = Config.Colors.TextPrimary
+		nameLbl.TextColor3 = Color3.fromRGB(255, 250, 255)
+		nameLbl.TextStrokeTransparency = 0.45
 		nameLbl.TextScaled = true
+		nameLbl.ZIndex = 3
 		nameLbl.Parent = slot
 
 		local accentBar = Instance.new("Frame")
 		accentBar.Size = UDim2.new(1, -14, 0, 4)
-		accentBar.Position = UDim2.new(0, 7, 1, -7)
-		accentBar.BackgroundColor3 = Config.Colors.TeamA
+		accentBar.Position = UDim2.new(0, 7, 1, -6)
+		accentBar.BackgroundColor3 = Color3.fromRGB(0, 245, 255)
 		accentBar.BorderSizePixel = 0
+		accentBar.ZIndex = 3
 		makeCorner(accentBar, 2)
 		accentBar.Parent = slot
 
-		hotbarSlots[i] = { Frame = slot, NameLbl = nameLbl, Stroke = st, AccentBar = accentBar }
+		hotbarSlots[i] = { Frame = slot, NameLbl = nameLbl, Stroke = st, AccentBar = accentBar, Viewport = vp, LastKey = "" }
 	end
 end
 
@@ -5596,7 +5970,7 @@ local function buildOverlays(parent: ScreenGui)
 	damageVignette = Instance.new("Frame")
 	damageVignette.Name = "DamageVignette"
 	damageVignette.Size = UDim2.fromScale(1, 1)
-	damageVignette.BackgroundColor3 = Color3.fromRGB(255, 32, 48)
+	damageVignette.BackgroundColor3 = Color3.fromRGB(255, 32, 85)
 	damageVignette.BackgroundTransparency = 1
 	damageVignette.ZIndex = 15
 	damageVignette.Parent = parent
@@ -5606,16 +5980,16 @@ local function buildOverlays(parent: ScreenGui)
 	killPopupLabel.Size = UDim2.fromOffset(320, 38)
 	killPopupLabel.Position = UDim2.new(0.5, 0, 0.62, 0)
 	killPopupLabel.AnchorPoint = Vector2.new(0.5, 0.5)
-	killPopupLabel.BackgroundColor3 = Color3.fromRGB(24, 14, 18)
-	killPopupLabel.BackgroundTransparency = 0.2
+	killPopupLabel.BackgroundColor3 = Color3.fromRGB(40, 14, 32)
+	killPopupLabel.BackgroundTransparency = 0.15
 	killPopupLabel.Font = Enum.Font.GothamBlack
 	killPopupLabel.Text = "☠ ELIMINATED!"
-	killPopupLabel.TextColor3 = Config.Colors.HitKill
+	killPopupLabel.TextColor3 = Color3.fromRGB(255, 95, 165)
 	killPopupLabel.TextSize = 20
 	killPopupLabel.Visible = false
 	killPopupLabel.ZIndex = 14
 	makeCorner(killPopupLabel, 10)
-	makeStroke(killPopupLabel, Config.Colors.HitKill, 2)
+	makeStroke(killPopupLabel, Color3.fromRGB(255, 95, 165), 2)
 	killPopupLabel.Parent = parent
 end
 
@@ -5644,7 +6018,7 @@ function HUDController.UpdateAmmo(weaponName: string, mag: number, reserve: numb
 	if weaponNameLabel then weaponNameLabel.Text = string.upper(weaponName) end
 	if ammoMagLabel then
 		ammoMagLabel.Text = tostring(mag)
-		ammoMagLabel.TextColor3 = if mag <= 3 then Config.Colors.TeamB else Config.Colors.TextPrimary
+		ammoMagLabel.TextColor3 = if mag <= 3 then Color3.fromRGB(255, 78, 128) else Color3.fromRGB(255, 252, 255)
 	end
 	if ammoResLabel then
 		ammoResLabel.Text = if reserve > 0 then ("/ " .. tostring(reserve)) else "∞"
@@ -5663,24 +6037,33 @@ function HUDController.UpdateAbility(label: string, readyRatio: number)
 	if abilityLabel then abilityLabel.Text = label end
 	if abilityBarFill then
 		abilityBarFill.Size = UDim2.fromScale(math.clamp(readyRatio, 0, 1), 1)
-		abilityBarFill.BackgroundColor3 = if readyRatio >= 0.99 then Config.Colors.TeamA else Config.Colors.Gold
+		abilityBarFill.BackgroundColor3 = if readyRatio >= 0.99 then Color3.fromRGB(0, 245, 255) else Color3.fromRGB(255, 145, 55)
 	end
 end
 
 function HUDController.UpdateHotbar(loadout: { Primary: string, Secondary: string, Melee: string, Utility: string }, activeSlot: number, skinId: string?)
 	local ids = { loadout.Primary, loadout.Secondary, loadout.Melee, loadout.Utility }
-	local skin = if skinId then SkinsData.Get(skinId) else nil
+	local sId = skinId or "ViceSunset"
+	local skin = SkinsData.Get(sId)
 	for i = 1, 4 do
 		local slot = hotbarSlots[i]
 		if not slot then continue end
-		local spec = WeaponsData.Get(ids[i])
-		slot.NameLbl.Text = if spec then spec.Name else ids[i]
+		local wId = ids[i]
+		local spec = WeaponsData.Get(wId)
+		slot.NameLbl.Text = if spec then spec.Name else wId
 		local selected = (i == activeSlot)
-		slot.Frame.Position = UDim2.fromOffset((i - 1) * 130, if selected then 0 else 8)
+		slot.Frame.Position = UDim2.fromOffset((i - 1) * 122, if selected then 0 else 10)
 		local accentCol = if skin and skin.Id ~= "Default" then skin.AccentColor elseif spec then spec.AccentColor else Config.Colors.TeamA
 		slot.AccentBar.BackgroundColor3 = accentCol
-		slot.Stroke.Color = if selected then accentCol else Color3.fromRGB(70, 84, 112)
-		slot.Stroke.Thickness = if selected then 2.6 else 1.5
+		slot.Stroke.Color = if selected then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(255, 105, 180)
+		slot.Stroke.Thickness = if selected then 2.8 else 1.4
+		slot.Frame.BackgroundTransparency = if selected then 0.08 else 0.30
+
+		local renderKey = wId .. "::" .. sId
+		if slot.LastKey ~= renderKey then
+			slot.LastKey = renderKey
+			WeaponModelBuilder.PopulateViewport(slot.Viewport, wId, sId, 3.1)
+		end
 	end
 end
 
@@ -6006,7 +6389,7 @@ return HUDController
 ]]></string>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="23">
+        <Item class="LocalScript" referent="25">
           <Properties>
             <string name="Name">Main</string>
             <string name="Source"><![CDATA[--!strict
@@ -6092,13 +6475,14 @@ print("[RIVALS] Client initialized successfully.")
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="24">
+        <Item class="ModuleScript" referent="26">
           <Properties>
             <string name="Name">MenuController</string>
             <string name="Source"><![CDATA[--!strict
 -- Handles Weapon Shop & Loadout UI (B key / Pre-round LOADOUT_SELECT), Daily Tasks, Map Vote UI, Round Banners, Match Summary & Server Announcements
 
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -6107,6 +6491,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local WeaponsData = require(Shared:WaitForChild("WeaponsData"))
 local SkinsData = require(Shared:WaitForChild("SkinsData"))
+local WeaponModelBuilder = require(Shared:WaitForChild("WeaponModelBuilder"))
+local AssetIds = require(Shared:WaitForChild("AssetIds"))
 local MapsData = require(Shared:WaitForChild("MapsData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
@@ -6133,6 +6519,9 @@ local lockInBtn: TextButton
 local closeShopBtn: TextButton
 local tabButtons: { [string]: TextButton } = {}
 local weaponGrid: ScrollingFrame
+local previewViewport: ViewportFrame
+local previewModel: Model? = nil
+local previewAngle = 0
 local detailTitle: TextLabel, detailDesc: TextLabel, detailSpecial: TextLabel
 local barDmg: Frame, barRate: Frame, barMob: Frame
 local actionBtn: TextButton
@@ -6154,7 +6543,7 @@ local announcementLabel: TextLabel
 local playerProfile: any = nil
 local currentTab = "Primary"
 local selectedWeaponId = "AssaultRifle"
-local selectedSkinId = "CyberCyan"
+local selectedSkinId = "ViceSunset"
 local isShopOpen = false
 local isPreRoundSelect = false
 local isMapVoteOpen = false
@@ -6185,10 +6574,17 @@ local function refreshMouseLock()
 	deps.WeaponController.SetMenuOpen(anyOpen)
 end
 
+local function update3DShowcase(weaponId: string, skinId: string)
+	if not previewViewport then return end
+	previewModel = WeaponModelBuilder.PopulateViewport(previewViewport, weaponId, skinId, 3.0)
+	previewAngle = 0
+end
+
 local function refreshDetailPane()
 	if currentTab == "Skins" then
 		local skin = SkinsData.Get(selectedSkinId)
 		if not skin then return end
+		update3DShowcase(selectedWeaponId, skin.Id)
 		local rarityCol = (SkinsData.RarityColors :: any)[skin.Rarity] or Config.Colors.TeamA
 		detailTitle.Text = skin.Name
 		detailTitle.TextColor3 = rarityCol
@@ -6219,6 +6615,8 @@ local function refreshDetailPane()
 
 	local spec = WeaponsData.Get(selectedWeaponId)
 	if not spec then return end
+	local activeSkin = (playerProfile and playerProfile.EquippedSkin) or "ViceSunset"
+	update3DShowcase(spec.Id, activeSkin)
 
 	detailTitle.Text = spec.Name
 	detailTitle.TextColor3 = Config.Colors.TeamA
@@ -6543,66 +6941,103 @@ local function buildShopUI(parent: ScreenGui)
 	gridLayout.CellPadding = UDim2.fromOffset(12, 12)
 	gridLayout.Parent = weaponGrid
 
-	-- Right Detail Pane
+	-- Right Detail Pane (with LIVE 3D Rotating GTA 6 Weapon & Skin Showcase!)
 	local detailPane = Instance.new("Frame")
-	detailPane.Size = UDim2.fromOffset(252, 278)
+	detailPane.Size = UDim2.fromOffset(252, 308)
 	detailPane.Position = UDim2.fromOffset(548, 106)
-	detailPane.BackgroundColor3 = Config.Colors.BgCard
+	detailPane.BackgroundColor3 = Color3.fromRGB(28, 18, 44)
 	detailPane.BorderSizePixel = 0
-	makeCorner(detailPane, 10)
-	makeStroke(detailPane, Color3.fromRGB(60, 72, 95), 1.5)
+	makeCorner(detailPane, 12)
+	makeStroke(detailPane, Color3.fromRGB(255, 85, 165), 1.8)
 	detailPane.Parent = shopFrame
 
+	local showcaseBox = Instance.new("Frame")
+	showcaseBox.Size = UDim2.new(1, -16, 0, 96)
+	showcaseBox.Position = UDim2.fromOffset(8, 8)
+	showcaseBox.BackgroundColor3 = Color3.fromRGB(36, 18, 56)
+	showcaseBox.BorderSizePixel = 0
+	makeCorner(showcaseBox, 9)
+	makeStroke(showcaseBox, Color3.fromRGB(0, 240, 255), 1.4)
+	showcaseBox.Parent = detailPane
+
+	local showcaseGrad = Instance.new("UIGradient")
+	showcaseGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(165, 36, 118)),
+		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(68, 24, 96)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 56, 86)),
+	})
+	showcaseGrad.Rotation = 135
+	showcaseGrad.Parent = showcaseBox
+
+	local backdropId = AssetIds.GetUIImage("ShowcaseBackdrop")
+	if backdropId then
+		local bgImg = Instance.new("ImageLabel")
+		bgImg.Size = UDim2.fromScale(1, 1)
+		bgImg.BackgroundTransparency = 1
+		bgImg.Image = backdropId
+		bgImg.ScaleType = Enum.ScaleType.Crop
+		bgImg.ZIndex = 1
+		makeCorner(bgImg, 9)
+		bgImg.Parent = showcaseBox
+	end
+
+	previewViewport = Instance.new("ViewportFrame")
+	previewViewport.Name = "Showcase3D"
+	previewViewport.Size = UDim2.fromScale(1, 1)
+	previewViewport.BackgroundTransparency = 1
+	previewViewport.ZIndex = 2
+	previewViewport.Parent = showcaseBox
+
 	detailTitle = Instance.new("TextLabel")
-	detailTitle.Size = UDim2.new(1, -20, 0, 30)
-	detailTitle.Position = UDim2.fromOffset(10, 10)
+	detailTitle.Size = UDim2.new(1, -20, 0, 24)
+	detailTitle.Position = UDim2.fromOffset(10, 108)
 	detailTitle.BackgroundTransparency = 1
 	detailTitle.Font = Enum.Font.GothamBlack
 	detailTitle.Text = "Assault Rifle"
-	detailTitle.TextColor3 = Config.Colors.TeamA
-	detailTitle.TextSize = 20
+	detailTitle.TextColor3 = Color3.fromRGB(0, 245, 255)
+	detailTitle.TextSize = 18
 	detailTitle.TextXAlignment = Enum.TextXAlignment.Left
 	detailTitle.Parent = detailPane
 
 	detailDesc = Instance.new("TextLabel")
-	detailDesc.Size = UDim2.new(1, -20, 0, 50)
-	detailDesc.Position = UDim2.fromOffset(10, 42)
+	detailDesc.Size = UDim2.new(1, -20, 0, 34)
+	detailDesc.Position = UDim2.fromOffset(10, 132)
 	detailDesc.BackgroundTransparency = 1
 	detailDesc.Font = Enum.Font.Gotham
 	detailDesc.Text = ""
 	detailDesc.TextColor3 = Config.Colors.TextMuted
-	detailDesc.TextSize = 13
+	detailDesc.TextSize = 11
 	detailDesc.TextWrapped = true
 	detailDesc.TextXAlignment = Enum.TextXAlignment.Left
 	detailDesc.TextYAlignment = Enum.TextYAlignment.Top
 	detailDesc.Parent = detailPane
 
 	detailSpecial = Instance.new("TextLabel")
-	detailSpecial.Size = UDim2.new(1, -20, 0, 22)
-	detailSpecial.Position = UDim2.fromOffset(10, 94)
+	detailSpecial.Size = UDim2.new(1, -20, 0, 18)
+	detailSpecial.Position = UDim2.fromOffset(10, 166)
 	detailSpecial.BackgroundTransparency = 1
 	detailSpecial.Font = Enum.Font.GothamBold
 	detailSpecial.Text = "★ 特色"
-	detailSpecial.TextColor3 = Config.Colors.Gold
-	detailSpecial.TextSize = 13
+	detailSpecial.TextColor3 = Color3.fromRGB(255, 195, 65)
+	detailSpecial.TextSize = 11
 	detailSpecial.TextXAlignment = Enum.TextXAlignment.Left
 	detailSpecial.Parent = detailPane
 
 	local function makeStatBar(labelText: string, yPos: number, col: Color3): Frame
 		local lbl = Instance.new("TextLabel")
-		lbl.Size = UDim2.fromOffset(75, 18)
+		lbl.Size = UDim2.fromOffset(75, 16)
 		lbl.Position = UDim2.fromOffset(10, yPos)
 		lbl.BackgroundTransparency = 1
 		lbl.Font = Enum.Font.GothamBold
 		lbl.Text = labelText
 		lbl.TextColor3 = Config.Colors.TextPrimary
-		lbl.TextSize = 12
+		lbl.TextSize = 11
 		lbl.TextXAlignment = Enum.TextXAlignment.Left
 		lbl.Parent = detailPane
 
 		local bg = Instance.new("Frame")
-		bg.Size = UDim2.fromOffset(145, 10)
-		bg.Position = UDim2.fromOffset(92, yPos + 4)
+		bg.Size = UDim2.fromOffset(145, 9)
+		bg.Position = UDim2.fromOffset(92, yPos + 3)
 		bg.BackgroundColor3 = Config.Colors.BgDark
 		bg.BorderSizePixel = 0
 		makeCorner(bg, 4)
@@ -6617,21 +7052,34 @@ local function buildShopUI(parent: ScreenGui)
 		return fill
 	end
 
-	barDmg = makeStatBar("DAMAGE", 126, Config.Colors.TeamB)
-	barRate = makeStatBar("FIRE RATE", 152, Config.Colors.Gold)
-	barMob = makeStatBar("MOBILITY", 178, Config.Colors.TeamA)
+	barDmg = makeStatBar("DAMAGE", 188, Color3.fromRGB(255, 72, 145))
+	barRate = makeStatBar("FIRE RATE", 208, Color3.fromRGB(255, 175, 55))
+	barMob = makeStatBar("MOBILITY", 228, Color3.fromRGB(0, 240, 255))
 
 	actionBtn = Instance.new("TextButton")
-	actionBtn.Size = UDim2.new(1, -20, 0, 42)
-	actionBtn.Position = UDim2.new(0, 10, 1, -54)
+	actionBtn.Size = UDim2.new(1, -20, 0, 40)
+	actionBtn.Position = UDim2.new(0, 10, 1, -48)
 	actionBtn.BackgroundColor3 = Config.Colors.TeamA
 	actionBtn.Font = Enum.Font.GothamBlack
 	actionBtn.Text = "EQUIP"
 	actionBtn.TextColor3 = Config.Colors.BgDark
-	actionBtn.TextSize = 16
+	actionBtn.TextSize = 15
 	actionBtn.BorderSizePixel = 0
-	makeCorner(actionBtn, 8)
+	makeCorner(actionBtn, 9)
 	actionBtn.Parent = detailPane
+
+	-- Smooth 360-degree live rotation of the 3D Showcase weapon while shop is open
+	RunService.RenderStepped:Connect(function(dt: number)
+		if isShopOpen and previewModel and previewModel.Parent and previewViewport and previewViewport.CurrentCamera then
+			previewAngle += dt * 1.15
+			local d = 3.0
+			local cam = previewViewport.CurrentCamera
+			cam.CFrame = CFrame.lookAt(
+				Vector3.new(math.cos(previewAngle) * d, d * 0.30, math.sin(previewAngle) * d),
+				Vector3.new(0, 0, -0.25)
+			)
+		end
+	end)
 
 	actionBtn.MouseButton1Click:Connect(function()
 		if not playerProfile then return end
@@ -6699,11 +7147,12 @@ local function buildShopUI(parent: ScreenGui)
 
 	-- Daily Tasks Panel (bottom-right of Shop)
 	dailyTasksFrame = Instance.new("Frame")
-	dailyTasksFrame.Size = UDim2.fromOffset(252, 108)
-	dailyTasksFrame.Position = UDim2.fromOffset(548, 394)
-	dailyTasksFrame.BackgroundColor3 = Config.Colors.BgCard
+	dailyTasksFrame.Size = UDim2.fromOffset(252, 88)
+	dailyTasksFrame.Position = UDim2.fromOffset(548, 420)
+	dailyTasksFrame.BackgroundColor3 = Color3.fromRGB(28, 18, 44)
 	dailyTasksFrame.BorderSizePixel = 0
 	makeCorner(dailyTasksFrame, 10)
+	makeStroke(dailyTasksFrame, Color3.fromRGB(255, 165, 55), 1.2)
 	dailyTasksFrame.Parent = shopFrame
 
 	local dtHeader = Instance.new("TextLabel")
@@ -7187,7 +7636,7 @@ return MenuController
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="25">
+        <Item class="ModuleScript" referent="27">
           <Properties>
             <string name="Name">MovementController</string>
             <string name="Source"><![CDATA[--!strict
@@ -7562,7 +8011,7 @@ return MovementController
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="26">
+        <Item class="ModuleScript" referent="28">
           <Properties>
             <string name="Name">SoundController</string>
             <string name="Source"><![CDATA[--!strict
@@ -7657,7 +8106,7 @@ return SoundController
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="27">
+        <Item class="ModuleScript" referent="29">
           <Properties>
             <string name="Name">WeaponController</string>
             <string name="Source"><![CDATA[--!strict
@@ -7672,6 +8121,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local WeaponsData = require(Shared:WaitForChild("WeaponsData"))
 local SkinsData = require(Shared:WaitForChild("SkinsData"))
+local WeaponModelBuilder = require(Shared:WaitForChild("WeaponModelBuilder"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local WeaponController = {}
@@ -7692,7 +8142,7 @@ local currentLoadout = {
 	Melee = Config.DefaultLoadout.Melee,
 	Utility = Config.DefaultLoadout.Utility,
 }
-local currentSkinId = "CyberCyan"
+local currentSkinId = "ViceSunset"
 local activeSlot = 1
 local isMenuOpen = false
 
@@ -7716,14 +8166,8 @@ local isDeflecting = false
 local medkitHealing = false
 
 -- ViewModel & animation offsets
-type VMSubPart = {
-	Part: BasePart,
-	Offset: CFrame,
-	Role: string, -- "Primary" | "Secondary" | "Accent" | "Hand" | "Muzzle" | "Barrel"
-	SpinOffset: Vector3?,
-}
 local viewModel: Model? = nil
-local vmParts: { VMSubPart } = {}
+local vmParts: { WeaponModelBuilder.SubPartRecord } = {}
 local muzzleFlashPart: BasePart? = nil
 local muzzleLight: PointLight? = nil
 local muzzleFlashUntil = 0
@@ -7797,7 +8241,7 @@ local function triggerMuzzleFlash()
 	end
 end
 
--- Build a detailed multi-part procedural 3D ViewModel per weapon with active Skin wrap
+-- Build a clean GTA 6 x RIVALS multi-part 3D ViewModel via shared WeaponModelBuilder
 local function rebuildViewModel(spec: WeaponsData.WeaponSpec)
 	if viewModel then
 		viewModel:Destroy()
@@ -7810,212 +8254,10 @@ local function rebuildViewModel(spec: WeaponsData.WeaponSpec)
 	local cam = workspace.CurrentCamera
 	if not cam then return end
 
-	local skin = getCurrentSkin()
-	local useSkin = (skin.Id ~= "Default")
-	local colPrimary = if useSkin then skin.PrimaryColor else spec.Color
-	local colSecondary = if useSkin then skin.SecondaryColor else Color3.fromRGB(26, 30, 38)
-	local colAccent = if useSkin then skin.AccentColor else spec.AccentColor
-	local matPrimary = if useSkin then skin.Material else Enum.Material.SmoothPlastic
-	local matAccent = if useSkin then skin.AccentMaterial else Enum.Material.Neon
-	local refl = if useSkin then skin.Reflectance else 0.08
-
-	local vm = Instance.new("Model")
-	vm.Name = "RIVALS_ViewModel"
-
-	local function addPart(
-		name: string,
-		size: Vector3,
-		offset: CFrame,
-		role: string,
-		colorOverride: Color3?,
-		matOverride: Enum.Material?,
-		shape: Enum.PartType?,
-		spinOffset: Vector3?
-	): Part
-		local p = Instance.new("Part")
-		p.Name = name
-		p.Size = size
-		if shape then
-			p.Shape = shape
-		end
-		if role == "Primary" then
-			p.Color = colorOverride or colPrimary
-			p.Material = matOverride or matPrimary
-			p.Reflectance = refl
-		elseif role == "Secondary" then
-			p.Color = colorOverride or colSecondary
-			p.Material = matOverride or Enum.Material.Metal
-			p.Reflectance = refl * 0.5
-		elseif role == "Accent" then
-			p.Color = colorOverride or colAccent
-			p.Material = matOverride or matAccent
-		elseif role == "Hand" then
-			p.Color = colorOverride or Color3.fromRGB(232, 194, 158)
-			p.Material = Enum.Material.SmoothPlastic
-		elseif role == "Muzzle" then
-			p.Color = colorOverride or Color3.fromRGB(255, 225, 110)
-			p.Material = Enum.Material.Neon
-			p.Transparency = 1
-		else
-			p.Color = colorOverride or colSecondary
-			p.Material = matOverride or Enum.Material.Metal
-			p.Reflectance = refl * 0.6
-		end
-		p.Anchored = true
-		p.CanCollide = false
-		p.CanQuery = false
-		p.CanTouch = false
-		p.CastShadow = false
-		p.Parent = vm
-		table.insert(vmParts, { Part = p, Offset = offset, Role = role, SpinOffset = spinOffset })
-		return p
-	end
-
-	-- Invisible root pivot anchor
-	local rootAnchor = addPart("RootPivot", Vector3.new(0.1, 0.1, 0.1), CFrame.identity, "Secondary")
-	rootAnchor.Transparency = 1
-
-	local id = spec.Id
-	local addMuzzleAt: Vector3? = nil
-
-	if id == "Sniper" then
-		-- Receiver, long barrel, scope tube, glowing lenses, stock, bolt, bipod
-		addPart("Receiver", Vector3.new(0.32, 0.36, 1.5), CFrame.new(0, 0, 0), "Primary")
-		addPart("Stock", Vector3.new(0.28, 0.34, 1.0), CFrame.new(0, -0.04, 1.15), "Secondary")
-		addPart("Barrel", Vector3.new(0.14, 0.14, 2.2), CFrame.new(0, 0.06, -1.75), "Secondary")
-		addPart("MuzzleBrake", Vector3.new(0.22, 0.22, 0.32), CFrame.new(0, 0.06, -2.9), "Accent")
-		addPart("ScopeTube", Vector3.new(0.22, 0.22, 1.15), CFrame.new(0, 0.34, -0.15) * CFrame.Angles(0, math.rad(90), 0), "Secondary", nil, nil, Enum.PartType.Cylinder)
-		addPart("ScopeLens", Vector3.new(0.18, 0.18, 0.08), CFrame.new(0, 0.34, -0.74), "Accent")
-		addPart("RailStripe", Vector3.new(0.34, 0.06, 1.35), CFrame.new(0, 0.12, -0.05), "Accent")
-		addPart("Mag", Vector3.new(0.22, 0.42, 0.38), CFrame.new(0, -0.34, -0.15), "Secondary")
-		addPart("Grip", Vector3.new(0.22, 0.44, 0.24), CFrame.new(0, -0.32, 0.55) * CFrame.Angles(math.rad(-20), 0, 0), "Secondary")
-		addMuzzleAt = Vector3.new(0, 0.06, -3.15)
-	elseif id == "Shotgun" then
-		addPart("Receiver", Vector3.new(0.34, 0.36, 1.25), CFrame.new(0, 0, 0.1), "Primary")
-		addPart("Stock", Vector3.new(0.28, 0.34, 0.9), CFrame.new(0, -0.08, 1.05) * CFrame.Angles(math.rad(-8), 0, 0), "Secondary")
-		addPart("BarrelTop", Vector3.new(0.18, 0.18, 1.55), CFrame.new(0, 0.10, -1.2), "Secondary")
-		addPart("TubeBottom", Vector3.new(0.14, 0.14, 1.35), CFrame.new(0, -0.06, -1.1), "Secondary")
-		addPart("Pump", Vector3.new(0.30, 0.26, 0.72), CFrame.new(0, -0.08, -1.05), "Primary")
-		addPart("NeonStrip", Vector3.new(0.36, 0.06, 0.9), CFrame.new(0, 0.12, 0.05), "Accent")
-		addPart("Grip", Vector3.new(0.22, 0.42, 0.24), CFrame.new(0, -0.30, 0.55) * CFrame.Angles(math.rad(-22), 0, 0), "Secondary")
-		addMuzzleAt = Vector3.new(0, 0.10, -2.05)
-	elseif id == "Minigun" then
-		addPart("MotorHousing", Vector3.new(0.68, 0.62, 1.15), CFrame.new(0, -0.1, 0.2), "Primary")
-		addPart("AmmoDrum", Vector3.new(0.62, 0.56, 0.62), CFrame.new(-0.25, -0.45, 0.1), "Secondary")
-		addPart("CarryHandle", Vector3.new(0.12, 0.12, 0.85), CFrame.new(0, 0.38, 0.15), "Accent")
-		-- 3 spinning barrels
-		for i = 0, 2 do
-			local ang = math.rad(i * 120)
-			local ox, oy = math.cos(ang) * 0.17, math.sin(ang) * 0.17
-			addPart("Barrel_" .. i, Vector3.new(0.12, 0.12, 1.95), CFrame.new(ox, -0.08 + oy, -1.3), "Barrel", nil, Enum.Material.Metal, nil, Vector3.new(ox, oy, -1.3))
-		end
-		addPart("BarrelClamp", Vector3.new(0.48, 0.48, 0.14), CFrame.new(0, -0.08, -1.85), "Accent")
-		addMuzzleAt = Vector3.new(0, -0.08, -2.38)
-	elseif id == "AssaultRifle" or id == "BurstRifle" or id == "PaintballGun" then
-		addPart("Receiver", Vector3.new(0.32, 0.36, 1.35), CFrame.new(0, 0, 0), "Primary")
-		addPart("Handguard", Vector3.new(0.30, 0.30, 0.85), CFrame.new(0, 0.02, -0.95), "Primary")
-		addPart("Barrel", Vector3.new(0.14, 0.14, 0.75), CFrame.new(0, 0.05, -1.65), "Secondary")
-		addPart("MuzzleTip", Vector3.new(0.18, 0.18, 0.22), CFrame.new(0, 0.05, -2.05), "Accent")
-		addPart("Stock", Vector3.new(0.24, 0.32, 0.82), CFrame.new(0, -0.04, 1.0), "Secondary")
-		addPart("Mag", Vector3.new(0.20, 0.56, 0.28), CFrame.new(0, -0.40, -0.25) * CFrame.Angles(math.rad(12), 0, 0), "Secondary")
-		addPart("Grip", Vector3.new(0.20, 0.42, 0.22), CFrame.new(0, -0.32, 0.42) * CFrame.Angles(math.rad(-20), 0, 0), "Secondary")
-		-- Red-dot optic sight
-		addPart("OpticFrame", Vector3.new(0.24, 0.22, 0.34), CFrame.new(0, 0.28, 0.08), "Secondary")
-		addPart("OpticDot", Vector3.new(0.05, 0.05, 0.05), CFrame.new(0, 0.29, 0.08), "Accent")
-		addPart("SideStrip", Vector3.new(0.34, 0.06, 1.2), CFrame.new(0, 0.08, -0.25), "Accent")
-		if id == "PaintballGun" then
-			addPart("Hopper", Vector3.new(0.36, 0.36, 0.44), CFrame.new(0.16, 0.34, -0.35), "Accent", nil, nil, Enum.PartType.Ball)
-		end
-		addMuzzleAt = Vector3.new(0, 0.05, -2.25)
-	elseif id == "Handgun" or id == "Revolver" or id == "Uzi" or id == "FlareGun" then
-		local slideLen = if id == "Uzi" then 1.05 elseif id == "Revolver" then 0.95 else 0.88
-		addPart("Slide", Vector3.new(0.22, 0.24, slideLen), CFrame.new(0, 0.08, -0.15), "Primary")
-		addPart("Frame", Vector3.new(0.20, 0.16, slideLen * 0.82), CFrame.new(0, -0.06, -0.08), "Secondary")
-		addPart("Grip", Vector3.new(0.20, 0.46, 0.24), CFrame.new(0, -0.30, 0.20) * CFrame.Angles(math.rad(-18), 0, 0), "Secondary")
-		addPart("AccentRail", Vector3.new(0.24, 0.05, slideLen * 0.75), CFrame.new(0, 0.14, -0.15), "Accent")
-		if id == "Revolver" then
-			addPart("Cylinder", Vector3.new(0.28, 0.28, 0.28), CFrame.new(0, 0.04, 0.02), "Secondary", nil, Enum.Material.Metal, Enum.PartType.Cylinder)
-		elseif id == "Uzi" then
-			addPart("ExtMag", Vector3.new(0.15, 0.64, 0.18), CFrame.new(0, -0.45, 0.18), "Secondary")
-		end
-		addMuzzleAt = Vector3.new(0, 0.08, -0.15 - slideLen * 0.5 - 0.12)
-	elseif id == "Bow" then
-		addPart("Riser", Vector3.new(0.16, 0.55, 0.18), CFrame.new(-0.15, 0, -0.35), "Primary")
-		addPart("UpperLimb", Vector3.new(0.12, 0.85, 0.14), CFrame.new(-0.15, 0.62, -0.18) * CFrame.Angles(math.rad(-22), 0, 0), "Primary")
-		addPart("LowerLimb", Vector3.new(0.12, 0.85, 0.14), CFrame.new(-0.15, -0.62, -0.18) * CFrame.Angles(math.rad(22), 0, 0), "Primary")
-		addPart("BowString", Vector3.new(0.03, 1.85, 0.03), CFrame.new(-0.15, 0, 0.06), "Accent")
-		addPart("ArrowShaft", Vector3.new(0.05, 0.05, 1.45), CFrame.new(-0.12, 0.06, -0.45), "Secondary")
-		addPart("ArrowTip", Vector3.new(0.12, 0.12, 0.22), CFrame.new(-0.12, 0.06, -1.22), "Accent")
-	elseif id == "Daggers" then
-		addPart("BladeR", Vector3.new(0.08, 0.18, 0.95), CFrame.new(0.12, 0.05, -0.35), "Accent")
-		addPart("HiltR", Vector3.new(0.14, 0.14, 0.34), CFrame.new(0.12, 0.05, 0.28), "Primary")
-		addPart("BladeL", Vector3.new(0.08, 0.18, 0.95), CFrame.new(-1.35, 0.05, -0.25), "Accent")
-		addPart("HiltL", Vector3.new(0.14, 0.14, 0.34), CFrame.new(-1.35, 0.05, 0.38), "Primary")
-	elseif id == "Katana" then
-		addPart("Handle", Vector3.new(0.14, 0.16, 0.65), CFrame.new(0, -0.1, 0.45), "Secondary")
-		addPart("TsubaGuard", Vector3.new(0.32, 0.32, 0.08), CFrame.new(0, -0.1, 0.10), "Accent")
-		addPart("BladeCore", Vector3.new(0.06, 0.18, 2.25), CFrame.new(0, -0.06, -1.05), "Primary")
-		addPart("BladeEdge", Vector3.new(0.08, 0.06, 2.28), CFrame.new(0, 0.04, -1.06), "Accent")
-	elseif id == "Scythe" then
-		addPart("Pole", Vector3.new(0.14, 0.14, 2.55), CFrame.new(0, -0.15, -0.35), "Secondary")
-		addPart("ScytheBlade1", Vector3.new(1.05, 0.26, 0.12), CFrame.new(-0.48, 0.05, -1.55) * CFrame.Angles(0, math.rad(18), 0), "Primary")
-		addPart("ScytheEdge", Vector3.new(1.12, 0.10, 0.14), CFrame.new(-0.50, 0.16, -1.56) * CFrame.Angles(0, math.rad(18), 0), "Accent")
-	elseif id == "Chainsaw" then
-		addPart("EngineBody", Vector3.new(0.48, 0.44, 0.85), CFrame.new(0, -0.08, 0.25), "Primary")
-		addPart("TopBar", Vector3.new(0.46, 0.08, 0.10), CFrame.new(0, 0.22, 0.2), "Secondary")
-		addPart("GuideBar", Vector3.new(0.12, 0.32, 1.55), CFrame.new(0, -0.05, -0.92), "Secondary")
-		addPart("SawChain", Vector3.new(0.15, 0.36, 1.60), CFrame.new(0, -0.05, -0.92), "Accent")
-	elseif id == "Fists" then
-		addPart("RightGlove", Vector3.new(0.42, 0.42, 0.52), CFrame.new(0.08, -0.05, -0.15), "Primary")
-		addPart("RightKnuckle", Vector3.new(0.44, 0.12, 0.16), CFrame.new(0.08, 0.06, -0.38), "Accent")
-		addPart("LeftGlove", Vector3.new(0.42, 0.42, 0.52), CFrame.new(-1.55, -0.05, -0.05), "Primary")
-		addPart("LeftKnuckle", Vector3.new(0.44, 0.12, 0.16), CFrame.new(-1.55, 0.06, -0.28), "Accent")
-	elseif id == "Trowel" then
-		addPart("WoodGrip", Vector3.new(0.16, 0.16, 0.52), CFrame.new(0, -0.1, 0.28), "Secondary", Color3.fromRGB(130, 88, 52), Enum.Material.Wood)
-		addPart("Neck", Vector3.new(0.10, 0.10, 0.25), CFrame.new(0, -0.05, -0.08), "Secondary")
-		addPart("TrowelBlade", Vector3.new(0.48, 0.08, 0.72), CFrame.new(0, -0.04, -0.52), "Primary")
-		addPart("BladeTrim", Vector3.new(0.50, 0.09, 0.10), CFrame.new(0, -0.04, -0.84), "Accent")
-	elseif id == "Medkit" then
-		addPart("MedBox", Vector3.new(0.68, 0.52, 0.36), CFrame.new(0, -0.05, -0.15), "Primary", Color3.fromRGB(240, 244, 248))
-		addPart("CrossH", Vector3.new(0.32, 0.10, 0.38), CFrame.new(0, -0.05, -0.15), "Accent", Color3.fromRGB(255, 56, 72))
-		addPart("CrossV", Vector3.new(0.10, 0.32, 0.38), CFrame.new(0, -0.05, -0.15), "Accent", Color3.fromRGB(255, 56, 72))
-	elseif id == "Satchel" then
-		addPart("C4Pack", Vector3.new(0.56, 0.24, 0.44), CFrame.new(0, -0.08, -0.15), "Primary")
-		addPart("C4Led", Vector3.new(0.12, 0.08, 0.12), CFrame.new(0.12, 0.06, -0.15), "Accent", Color3.fromRGB(255, 45, 55))
-	elseif id == "WarHorn" then
-		addPart("HornBase", Vector3.new(0.24, 0.24, 0.55), CFrame.new(0, -0.05, 0.1), "Primary")
-		addPart("HornBell", Vector3.new(0.48, 0.48, 0.45), CFrame.new(0, 0.08, -0.35), "Accent")
-	else
-		-- Grenade / Flashbang / SmokeGrenade / Molotov
-		addPart("Canister", Vector3.new(0.36, 0.52, 0.36), CFrame.new(0, -0.04, -0.15), "Primary", nil, nil, Enum.PartType.Cylinder)
-		addPart("Band", Vector3.new(0.38, 0.12, 0.38), CFrame.new(0, 0.04, -0.15), "Accent")
-		addPart("Cap", Vector3.new(0.18, 0.14, 0.18), CFrame.new(0, 0.28, -0.15), "Secondary")
-	end
-
-	-- Right Hand + Tactical Sleeve (skip for dual-glove Fists)
-	if id ~= "Fists" then
-		addPart("RightHand", Vector3.new(0.30, 0.30, 0.52), CFrame.new(0.06, -0.34, 0.42), "Hand")
-		addPart("RightSleeve", Vector3.new(0.34, 0.34, 0.55), CFrame.new(0.10, -0.44, 0.90), "Secondary")
-		-- Support Left Hand for 2-handed rifles/shotgun/sniper/minigun
-		if id == "AssaultRifle" or id == "BurstRifle" or id == "Sniper" or id == "Shotgun" or id == "Minigun" or id == "PaintballGun" then
-			addPart("LeftHand", Vector3.new(0.28, 0.28, 0.48), CFrame.new(-0.22, -0.22, -0.82), "Hand")
-		end
-	end
-
-	-- Muzzle Flash Part + PointLight for firearms
-	if addMuzzleAt then
-		local mf = addPart("MuzzleFlash", Vector3.new(0.55, 0.55, 0.55), CFrame.new(addMuzzleAt), "Muzzle", Color3.fromRGB(255, 225, 110), Enum.Material.Neon, Enum.PartType.Ball)
-		local light = Instance.new("PointLight")
-		light.Color = Color3.fromRGB(255, 200, 95)
-		light.Brightness = 3.5
-		light.Range = 12
-		light.Enabled = false
-		light.Parent = mf
-		muzzleFlashPart = mf
-		muzzleLight = light
-	end
-
-	vm.PrimaryPart = rootAnchor
+	local vm, builtParts, mfPart, mfLight = WeaponModelBuilder.Build(spec.Id, currentSkinId, true)
+	vmParts = builtParts
+	muzzleFlashPart = mfPart
+	muzzleLight = mfLight
 	vm.Parent = cam
 	viewModel = vm
 end
@@ -8765,13 +9007,13 @@ return WeaponController
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="28">
+  <Item class="Workspace" referent="30">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="Gravity">196.2</float>
       <bool name="NeedsPivotMigration">false</bool>
     </Properties>
-    <Item class="Part" referent="29">
+    <Item class="Part" referent="31">
       <Properties>
         <string name="Name">LobbyBaseFloor</string>
         <bool name="Anchored">true</bool>
@@ -8801,7 +9043,7 @@ return WeaponController
         <token name="TopSurface">0</token>
       </Properties>
     </Item>
-    <Item class="SpawnLocation" referent="30">
+    <Item class="SpawnLocation" referent="32">
       <Properties>
         <string name="Name">LobbySpawn</string>
         <bool name="Anchored">true</bool>

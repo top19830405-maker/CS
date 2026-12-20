@@ -38,11 +38,11 @@
       "$className": "Lighting",
       "$properties": {
         "Technology": "ShadowMap",
-        "ClockTime": 14,
-        "Brightness": 2.2,
+        "ClockTime": 17.45,
+        "Brightness": 2.6,
         "GlobalShadows": true,
-        "OutdoorAmbient": [0.45, 0.48, 0.55],
-        "Ambient": [0.3, 0.32, 0.38]
+        "OutdoorAmbient": [0.70, 0.56, 0.66],
+        "Ambient": [0.51, 0.42, 0.57]
       }
     },
     "ReplicatedStorage": {
