@@ -398,7 +398,7 @@ local function buildDocksParts(): { PartSpec }
 		{ Pos = Vector3.new(0, 5, 34), Color = Color3.fromRGB(48, 168, 92), Name = "ContainerS" },
 	}
 	for _, c in ipairs(containerDefs) do
-		add({ Name = c.Name, Size = Vector3.new(22, 10, 10), Offset = c.Pos, Color = c.Color, Material = Enum.Material.CorrugatedMetal })
+		add({ Name = c.Name, Size = Vector3.new(22, 10, 10), Offset = c.Pos, Color = c.Color, Material = Enum.Material.Metal })
 	end
 
 	-- Climbable Crates & Ramps next to containers
