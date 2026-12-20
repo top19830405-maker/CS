@@ -90,12 +90,61 @@ Config.Gravity = 196.2
 
 -- Match Phase Durations (seconds)
 Config.DuelPadCountdown = 3
-Config.MapVoteDuration = 8
-Config.LoadoutSelectDuration = 10
+Config.MapVoteDuration = 10
+Config.LoadoutSelectDuration = 15
 Config.RoundIntroDuration = 2
 Config.RoundActiveDuration = 90
 Config.RoundEndDuration = 3
 Config.MatchEndDuration = 6
+
+-- AI Bot Difficulty Tiers (Easy / Normal / Hard / Insane)
+Config.BotDifficultyOrder = { "Easy", "Normal", "Hard", "Insane" }
+Config.BotDifficulties = {
+	Easy = {
+		Id = "Easy",
+		Label = "簡單 EASY",
+		FireInterval = 0.68,
+		Spread = 6.2,
+		BodyDamage = 7,
+		HeadDamage = 10,
+		WalkSpeed = 13,
+		JumpChance = 0.15,
+		Color = Color3.fromRGB(46, 213, 115),
+	},
+	Normal = {
+		Id = "Normal",
+		Label = "普通 NORMAL",
+		FireInterval = 0.40,
+		Spread = 3.2,
+		BodyDamage = 11,
+		HeadDamage = 15,
+		WalkSpeed = 17,
+		JumpChance = 0.35,
+		Color = Color3.fromRGB(0, 229, 255),
+	},
+	Hard = {
+		Id = "Hard",
+		Label = "困難 HARD",
+		FireInterval = 0.24,
+		Spread = 1.6,
+		BodyDamage = 14,
+		HeadDamage = 20,
+		WalkSpeed = 20,
+		JumpChance = 0.50,
+		Color = Color3.fromRGB(255, 165, 45),
+	},
+	Insane = {
+		Id = "Insane",
+		Label = "地獄 INSANE",
+		FireInterval = 0.15,
+		Spread = 0.75,
+		BodyDamage = 16,
+		HeadDamage = 24,
+		WalkSpeed = 22,
+		JumpChance = 0.65,
+		Color = Color3.fromRGB(255, 56, 128),
+	},
+}
 
 -- Movement Parameters
 Config.Movement = {
@@ -128,10 +177,10 @@ Config.Movement = {
 
 -- Economy & Progression
 Config.Economy = {
-	StartingKeys = 30,
-	MatchWinKeys = 5,
-	MatchLossKeys = 2,
-	LevelUpKeys = 5,
+	StartingKeys = 150,
+	MatchWinKeys = 8,
+	MatchLossKeys = 3,
+	LevelUpKeys = 10,
 
 	KillXP = 25,
 	HeadshotBonusXP = 10,
@@ -578,6 +627,7 @@ local EVENT_NAMES = {
 	"LockLoadout",
 	"SetChainsawState",
 	"EquipSkin",
+	"SetBotDifficulty",
 
 	-- Server -> Client
 	"SyncPlayerData",
@@ -2507,6 +2557,33 @@ function BotController.DespawnMatchBot(matchId: string)
 	end
 end
 
+local currentDifficultyId = "Normal"
+
+local function getDifficultySpec()
+	return (Config.BotDifficulties :: any)[currentDifficultyId] or Config.BotDifficulties.Normal
+end
+
+function BotController.SetDifficulty(diffId: string)
+	if (Config.BotDifficulties :: any)[diffId] then
+		currentDifficultyId = diffId
+		local spec = getDifficultySpec()
+		for _, bot in pairs(matchBots) do
+			if bot.Humanoid and bot.Humanoid.Parent then
+				bot.Humanoid.WalkSpeed = spec.WalkSpeed
+			end
+			local bb = bot.Head and bot.Head:FindFirstChild("BotOverhead")
+			local ttl = if bb then bb:FindFirstChild("Title") else nil
+			if ttl and ttl:IsA("TextLabel") then
+				ttl.Text = "🤖 BOT [" .. spec.Label .. "]"
+			end
+		end
+	end
+end
+
+function BotController.GetDifficulty(): string
+	return currentDifficultyId
+end
+
 function BotController.GetMatchBot(matchId: string): Model?
 	local state = matchBots[matchId]
 	return if state then state.Model else nil
@@ -2518,13 +2595,25 @@ function BotController.Init(deps: {
 	onBotDamagePlayer = deps.OnBotHitPlayer
 	BotController.SpawnRangeDummies()
 
+	Remotes.GetEvent("SetBotDifficulty").OnServerEvent:Connect(function(player: Player, diffId: any)
+		if type(diffId) == "string" and (Config.BotDifficulties :: any)[diffId] then
+			BotController.SetDifficulty(diffId)
+			local spec = getDifficultySpec()
+			Remotes.GetEvent("Announcement"):FireClient(player, "🤖 AI 強度已調整為：" .. spec.Label, spec.Color)
+		end
+	end)
+
 	-- AI Heartbeat loop for all active match bots
 	RunService.Heartbeat:Connect(function()
 		local now = os.clock()
+		local diff = getDifficultySpec()
+
 		for _, bot in pairs(matchBots) do
 			if not bot.Active or bot.Humanoid.Health <= 0 or not bot.Root.Parent then
 				continue
 			end
+
+			bot.Humanoid.WalkSpeed = diff.WalkSpeed
 
 			local targets = bot.GetTargets()
 			local bestTarget: Player? = nil
@@ -2560,8 +2649,8 @@ function BotController.Init(deps: {
 				-- Strafe & spacing movement
 				if now >= bot.NextStrafeSwitch then
 					bot.StrafeDir = -bot.StrafeDir
-					bot.NextStrafeSwitch = now + 1.0 + math.random() * 1.4
-					if math.random() < 0.35 then
+					bot.NextStrafeSwitch = now + 0.9 + math.random() * 1.2
+					if math.random() < diff.JumpChance then
 						bot.Humanoid.Jump = true
 					end
 				end
@@ -2576,15 +2665,16 @@ function BotController.Init(deps: {
 				bot.Humanoid:MoveTo(botPos + moveVec)
 			end
 
-			-- Fire at target if line of sight is clear
-			if now - bot.LastFireTime >= 0.38 and bestDist <= 140 then
+			-- Fire at target using selected AI difficulty accuracy & fire rate
+			if now - bot.LastFireTime >= diff.FireInterval and bestDist <= 145 then
 				bot.LastFireTime = now
 				local origin = bot.Head.Position
-				local aimPoint = targetPos + Vector3.new(0, 0.8, 0)
+				local aimPoint = targetPos + Vector3.new(0, 0.85, 0)
+				local sp = diff.Spread
 				local spread = Vector3.new(
-					(math.random() - 0.5) * 3.2,
-					(math.random() - 0.5) * 2.5,
-					(math.random() - 0.5) * 3.2
+					(math.random() - 0.5) * sp,
+					(math.random() - 0.5) * (sp * 0.8),
+					(math.random() - 0.5) * sp
 				)
 				local dir = ((aimPoint + spread) - origin).Unit
 
@@ -2597,12 +2687,12 @@ function BotController.Init(deps: {
 
 				-- Broadcast tracer visual
 				Remotes.GetEvent("WeaponEffect"):FireAllClients(0, "AssaultRifle", origin, hitPos, "BulletTracer", {
-					Color = Config.Colors.TeamB,
+					Color = diff.Color,
 				})
 
 				if result and result.Instance and bestTarget.Character and result.Instance:IsDescendantOf(bestTarget.Character) then
 					local isHead = result.Instance.Name == "Head"
-					local dmg = if isHead then 15 else 11
+					local dmg = if isHead then diff.HeadDamage else diff.BodyDamage
 					if onBotDamagePlayer then
 						onBotDamagePlayer(bot.Model, bestTarget, dmg, isHead, origin, hitPos)
 					end
@@ -3755,57 +3845,155 @@ local function setupLighting()
 	end
 end
 
+local function buildPalmTree(parent: Instance, basePos: Vector3, height: number, yawDeg: number)
+	local tree = Instance.new("Folder")
+	tree.Name = "VicePalmTree"
+	tree.Parent = parent
+
+	-- Planter box with neon magenta rim
+	makePart({
+		Name = "Planter",
+		Size = Vector3.new(5.5, 1.8, 5.5),
+		CFrame = CFrame.new(basePos + Vector3.new(0, 0.9, 0)),
+		Color = Color3.fromRGB(235, 225, 238),
+		Material = Enum.Material.SmoothPlastic,
+		Parent = tree,
+	})
+	makePart({
+		Name = "PlanterNeon",
+		Size = Vector3.new(5.7, 0.22, 5.7),
+		CFrame = CFrame.new(basePos + Vector3.new(0, 1.82, 0)),
+		Color = Color3.fromRGB(255, 68, 165),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		Parent = tree,
+	})
+
+	-- Gently leaning segmented trunk
+	local yaw = math.rad(yawDeg)
+	local topPos = basePos + Vector3.new(0, 1.8, 0)
+	local segs = 5
+	local segH = height / segs
+	for i = 1, segs do
+		local lean = (i - 1) * 0.55
+		local dx = math.cos(yaw) * lean
+		local dz = math.sin(yaw) * lean
+		local pos = basePos + Vector3.new(dx, 1.8 + (i - 0.5) * segH, dz)
+		local thickness = 1.5 - (i - 1) * 0.14
+		makePart({
+			Name = "Trunk_" .. i,
+			Size = Vector3.new(thickness, segH + 0.3, thickness),
+			CFrame = CFrame.new(pos) * CFrame.Angles(0, -yaw, math.rad(-5 * i)),
+			Color = Color3.fromRGB(142, 98, 68),
+			Material = Enum.Material.Wood,
+			Parent = tree,
+		})
+		topPos = basePos + Vector3.new(dx, 1.8 + i * segH, dz)
+	end
+
+	-- Lush layered tropical palm fronds
+	for i = 0, 5 do
+		local ang = math.rad(i * 60 + yawDeg)
+		local dir = Vector3.new(math.cos(ang), 0, math.sin(ang))
+		local frondPos = topPos + dir * 4.2 + Vector3.new(0, -0.4, 0)
+		makePart({
+			Name = "Frond_" .. i,
+			Size = Vector3.new(8.2, 0.35, 2.2),
+			CFrame = CFrame.lookAt(frondPos, frondPos + dir) * CFrame.Angles(0, math.rad(90), math.rad(-18)),
+			Color = if i % 2 == 0 then Color3.fromRGB(36, 178, 128) else Color3.fromRGB(48, 205, 145),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			Parent = tree,
+		})
+	end
+end
+
 local function buildLobby(parent: Folder)
 	local lobby = Instance.new("Folder")
 	lobby.Name = "Lobby"
 	lobby.Parent = parent
 
 	local origin = MapsData.LobbyOrigin
+	local vicePink = Color3.fromRGB(255, 68, 165)
+	local viceCyan = Color3.fromRGB(0, 240, 255)
+	local viceGold = Color3.fromRGB(255, 175, 58)
 
-	-- Main Lobby Floor (160 x 2 x 160)
+	-- Main GTA 6 Vice City Rooftop Plaza Floor (160 x 2 x 160)
 	makePart({
 		Name = "LobbyFloor",
 		Size = Vector3.new(160, 2, 160),
 		CFrame = CFrame.new(origin + Vector3.new(0, -1, 0)),
-		Color = Color3.fromRGB(36, 40, 52),
+		Color = Color3.fromRGB(52, 46, 72),
 		Material = Enum.Material.SmoothPlastic,
 		Parent = lobby,
 	})
 
-	-- Decorative Neon Hallway Lines
+	-- Bright Art Deco Center Stage Runway
+	makePart({
+		Name = "CenterRunway",
+		Size = Vector3.new(46, 0.16, 108),
+		CFrame = CFrame.new(origin + Vector3.new(0, 0.08, 6)),
+		Color = Color3.fromRGB(68, 56, 94),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		Parent = lobby,
+	})
+
+	-- Vibrant GTA 6 Vice Sunset Neon Hallway Strips
 	makePart({
 		Name = "HallLineWest",
-		Size = Vector3.new(0.8, 0.12, 86),
-		CFrame = CFrame.new(origin + Vector3.new(-22, 0.06, 0)),
-		Color = Config.Colors.TeamA,
+		Size = Vector3.new(0.9, 0.18, 108),
+		CFrame = CFrame.new(origin + Vector3.new(-23, 0.09, 6)),
+		Color = viceCyan,
 		Material = Enum.Material.Neon,
 		CanCollide = false,
 		Parent = lobby,
 	})
 	makePart({
 		Name = "HallLineEast",
-		Size = Vector3.new(0.8, 0.12, 86),
-		CFrame = CFrame.new(origin + Vector3.new(22, 0.06, 0)),
-		Color = Config.Colors.TeamB,
+		Size = Vector3.new(0.9, 0.18, 108),
+		CFrame = CFrame.new(origin + Vector3.new(23, 0.09, 6)),
+		Color = vicePink,
 		Material = Enum.Material.Neon,
 		CanCollide = false,
 		Parent = lobby,
 	})
 	makePart({
 		Name = "HallCenterLine",
-		Size = Vector3.new(0.5, 0.1, 86),
-		CFrame = CFrame.new(origin + Vector3.new(0, 0.05, 0)),
-		Color = Color3.fromRGB(120, 130, 155),
+		Size = Vector3.new(0.6, 0.16, 108),
+		CFrame = CFrame.new(origin + Vector3.new(0, 0.08, 6)),
+		Color = viceGold,
 		Material = Enum.Material.Neon,
 		CanCollide = false,
 		Parent = lobby,
 	})
 
-	-- Perimeter Low Walls around Lobby
-	makePart({ Name = "LobbyWallN", Size = Vector3.new(164, 18, 3), CFrame = CFrame.new(origin + Vector3.new(0, 9, -81.5)), Color = Color3.fromRGB(28, 32, 42), Material = Enum.Material.Metal, Parent = lobby })
-	makePart({ Name = "LobbyWallS", Size = Vector3.new(164, 14, 3), CFrame = CFrame.new(origin + Vector3.new(0, 7, 81.5)), Color = Color3.fromRGB(28, 32, 42), Material = Enum.Material.Metal, Parent = lobby })
-	makePart({ Name = "LobbyWallW", Size = Vector3.new(3, 14, 160), CFrame = CFrame.new(origin + Vector3.new(-81.5, 7, 0)), Color = Color3.fromRGB(28, 32, 42), Material = Enum.Material.Metal, Parent = lobby })
-	makePart({ Name = "LobbyWallE", Size = Vector3.new(3, 14, 160), CFrame = CFrame.new(origin + Vector3.new(81.5, 7, 0)), Color = Color3.fromRGB(28, 32, 42), Material = Enum.Material.Metal, Parent = lobby })
+	-- Sleek Low Art Deco Rooftop Railings (keeps the GTA 6 sunset skyline wide open!)
+	local wallCol = Color3.fromRGB(232, 224, 240)
+	makePart({ Name = "LobbyWallN", Size = Vector3.new(164, 14, 3), CFrame = CFrame.new(origin + Vector3.new(0, 7, -81.5)), Color = Color3.fromRGB(58, 44, 82), Material = Enum.Material.SmoothPlastic, Parent = lobby })
+	makePart({ Name = "LobbyWallS", Size = Vector3.new(164, 4.5, 2.5), CFrame = CFrame.new(origin + Vector3.new(0, 2.25, 81.25)), Color = wallCol, Material = Enum.Material.SmoothPlastic, Parent = lobby })
+	makePart({ Name = "LobbyWallW", Size = Vector3.new(2.5, 4.5, 160), CFrame = CFrame.new(origin + Vector3.new(-81.25, 2.25, 0)), Color = wallCol, Material = Enum.Material.SmoothPlastic, Parent = lobby })
+	makePart({ Name = "LobbyWallE", Size = Vector3.new(2.5, 4.5, 160), CFrame = CFrame.new(origin + Vector3.new(81.25, 2.25, 0)), Color = wallCol, Material = Enum.Material.SmoothPlastic, Parent = lobby })
+
+	-- Neon Perimeter Rim Strips on Top of Railings
+	makePart({ Name = "RimS", Size = Vector3.new(164, 0.35, 2.7), CFrame = CFrame.new(origin + Vector3.new(0, 4.65, 81.25)), Color = vicePink, Material = Enum.Material.Neon, CanCollide = false, Parent = lobby })
+	makePart({ Name = "RimW", Size = Vector3.new(2.7, 0.35, 160), CFrame = CFrame.new(origin + Vector3.new(-81.25, 4.65, 0)), Color = viceCyan, Material = Enum.Material.Neon, CanCollide = false, Parent = lobby })
+	makePart({ Name = "RimE", Size = Vector3.new(2.7, 0.35, 160), CFrame = CFrame.new(origin + Vector3.new(81.25, 4.65, 0)), Color = vicePink, Material = Enum.Material.Neon, CanCollide = false, Parent = lobby })
+
+	-- 8 Stylized GTA 6 Miami Palm Trees framing the Rooftop Plaza
+	local palmSpots = {
+		{ Pos = Vector3.new(-52, 0, 56), H = 20, Yaw = 35 },
+		{ Pos = Vector3.new(52, 0, 56), H = 21, Yaw = 145 },
+		{ Pos = Vector3.new(-56, 0, 18), H = 22, Yaw = 15 },
+		{ Pos = Vector3.new(56, 0, 18), H = 19, Yaw = 165 },
+		{ Pos = Vector3.new(-56, 0, -22), H = 21, Yaw = -15 },
+		{ Pos = Vector3.new(56, 0, -22), H = 22, Yaw = 195 },
+		{ Pos = Vector3.new(-42, 0, 66), H = 18, Yaw = 60 },
+		{ Pos = Vector3.new(42, 0, 66), H = 18, Yaw = 120 },
+	}
+	for _, pt in ipairs(palmSpots) do
+		buildPalmTree(lobby, origin + pt.Pos, pt.H, pt.Yaw)
+	end
 
 	-- Remove pre-baked edit-mode floor if present (replaced by LobbyFloor above)
 	local preFloor = workspace:FindFirstChild("LobbyBaseFloor")
@@ -3837,16 +4025,21 @@ local function buildLobby(parent: Folder)
 		sp.Parent = lobby
 	end
 
-	-- Welcome Archway near Spawn
+	-- Grand GTA 6 Vice City Welcome Archway (Dual Neon Pillars + Overhead Sign)
+	makePart({ Name = "ArchPillarL", Size = Vector3.new(2.2, 16, 2.2), CFrame = CFrame.new(origin + Vector3.new(-16, 8, 42)), Color = wallCol, Material = Enum.Material.SmoothPlastic, Parent = lobby })
+	makePart({ Name = "ArchNeonL", Size = Vector3.new(0.45, 16, 2.4), CFrame = CFrame.new(origin + Vector3.new(-14.9, 8, 42)), Color = viceCyan, Material = Enum.Material.Neon, CanCollide = false, Parent = lobby })
+	makePart({ Name = "ArchPillarR", Size = Vector3.new(2.2, 16, 2.2), CFrame = CFrame.new(origin + Vector3.new(16, 8, 42)), Color = wallCol, Material = Enum.Material.SmoothPlastic, Parent = lobby })
+	makePart({ Name = "ArchNeonR", Size = Vector3.new(0.45, 16, 2.4), CFrame = CFrame.new(origin + Vector3.new(14.9, 8, 42)), Color = vicePink, Material = Enum.Material.Neon, CanCollide = false, Parent = lobby })
 	local arch = makePart({
 		Name = "WelcomeSignPart",
-		Size = Vector3.new(26, 5, 1.5),
-		CFrame = CFrame.new(origin + Vector3.new(0, 12, 44)),
-		Color = Color3.fromRGB(20, 24, 34),
-		Material = Enum.Material.Metal,
+		Size = Vector3.new(34, 4.8, 1.8),
+		CFrame = CFrame.new(origin + Vector3.new(0, 15.5, 42)),
+		Color = Color3.fromRGB(34, 20, 54),
+		Material = Enum.Material.SmoothPlastic,
 		Parent = lobby,
 	})
-	createBillboard(arch, "RIVALS ARENA", "踩上對決板開始 1v1~5v5 或 VS BOT | 按 [B] 開啟武器商店", Config.Colors.Gold, 0)
+	makePart({ Name = "ArchTopNeon", Size = Vector3.new(34.4, 0.4, 2.0), CFrame = CFrame.new(origin + Vector3.new(0, 18.0, 42)), Color = viceGold, Material = Enum.Material.Neon, CanCollide = false, Parent = lobby })
+	createBillboard(arch, "🌴 RIVALS • VICE ARENA", "Shift 滑行 | [B] 武器商店 | [K] GTA6 皮膚 | 頂部按鈕可調 AI 強度", vicePink, 0)
 
 	-- Build 6 Duel Pad Pairs along Z = -30 .. +30
 	local padsFolder = Instance.new("Folder")
@@ -5523,27 +5716,27 @@ local function buildCrosshair(parent: ScreenGui)
 end
 
 local function buildTopBars(parent: ScreenGui)
-	-- RIVALS Glossy Lobby Top Bar (Keys, Level, WinStreak, WEAPONS [B], SKINS [K])
+	-- RIVALS Glossy Lobby Top Bar (Keys, Level, WinStreak, WEAPONS [B], SKINS [K], AI Difficulty)
 	lobbyTopBar = Instance.new("Frame")
 	lobbyTopBar.Name = "LobbyTopBar"
-	lobbyTopBar.Size = UDim2.fromOffset(580, 50)
+	lobbyTopBar.Size = UDim2.fromOffset(728, 52)
 	lobbyTopBar.Position = UDim2.new(0.5, 0, 0, 14)
 	lobbyTopBar.AnchorPoint = Vector2.new(0.5, 0)
-	lobbyTopBar.BackgroundColor3 = Color3.fromRGB(20, 25, 38)
+	lobbyTopBar.BackgroundColor3 = Color3.fromRGB(28, 18, 44)
 	lobbyTopBar.BackgroundTransparency = 0.08
 	lobbyTopBar.BorderSizePixel = 0
 	makeCorner(lobbyTopBar, 14)
-	makeStroke(lobbyTopBar, Config.Colors.TeamA, 1.8)
-	makeGradient(lobbyTopBar, Color3.fromRGB(28, 36, 56), Color3.fromRGB(13, 17, 26), 90)
+	makeStroke(lobbyTopBar, Color3.fromRGB(255, 85, 165), 1.8)
+	makeGradient(lobbyTopBar, Color3.fromRGB(52, 24, 68), Color3.fromRGB(18, 16, 34), 90)
 	lobbyTopBar.Parent = parent
 
 	keysTopLabel = Instance.new("TextLabel")
 	keysTopLabel.Size = UDim2.fromOffset(105, 34)
-	keysTopLabel.Position = UDim2.fromOffset(12, 8)
+	keysTopLabel.Position = UDim2.fromOffset(12, 9)
 	keysTopLabel.BackgroundColor3 = Color3.fromRGB(35, 30, 18)
 	keysTopLabel.BackgroundTransparency = 0.2
 	keysTopLabel.Font = Enum.Font.GothamBlack
-	keysTopLabel.Text = "🗝️ 30"
+	keysTopLabel.Text = "🗝️ 150"
 	keysTopLabel.TextColor3 = Config.Colors.Gold
 	keysTopLabel.TextSize = 17
 	makeCorner(keysTopLabel, 9)
@@ -5551,8 +5744,8 @@ local function buildTopBars(parent: ScreenGui)
 	keysTopLabel.Parent = lobbyTopBar
 
 	levelTopLabel = Instance.new("TextLabel")
-	levelTopLabel.Size = UDim2.fromOffset(92, 34)
-	levelTopLabel.Position = UDim2.fromOffset(125, 8)
+	levelTopLabel.Size = UDim2.fromOffset(90, 34)
+	levelTopLabel.Position = UDim2.fromOffset(125, 9)
 	levelTopLabel.BackgroundColor3 = Color3.fromRGB(24, 34, 52)
 	levelTopLabel.BackgroundTransparency = 0.2
 	levelTopLabel.Font = Enum.Font.GothamBlack
@@ -5564,8 +5757,8 @@ local function buildTopBars(parent: ScreenGui)
 	levelTopLabel.Parent = lobbyTopBar
 
 	streakTopLabel = Instance.new("TextLabel")
-	streakTopLabel.Size = UDim2.fromOffset(82, 34)
-	streakTopLabel.Position = UDim2.fromOffset(225, 8)
+	streakTopLabel.Size = UDim2.fromOffset(78, 34)
+	streakTopLabel.Position = UDim2.fromOffset(223, 9)
 	streakTopLabel.BackgroundColor3 = Color3.fromRGB(45, 20, 26)
 	streakTopLabel.BackgroundTransparency = 0.2
 	streakTopLabel.Font = Enum.Font.GothamBlack
@@ -5577,8 +5770,8 @@ local function buildTopBars(parent: ScreenGui)
 	streakTopLabel.Parent = lobbyTopBar
 
 	local shopBtn = Instance.new("TextButton")
-	shopBtn.Size = UDim2.fromOffset(128, 36)
-	shopBtn.Position = UDim2.fromOffset(318, 7)
+	shopBtn.Size = UDim2.fromOffset(126, 36)
+	shopBtn.Position = UDim2.fromOffset(310, 8)
 	shopBtn.BackgroundColor3 = Config.Colors.TeamA
 	shopBtn.Font = Enum.Font.GothamBlack
 	shopBtn.Text = "WEAPONS [B]"
@@ -5595,20 +5788,49 @@ local function buildTopBars(parent: ScreenGui)
 
 	local skinsBtn = Instance.new("TextButton")
 	skinsBtn.Size = UDim2.fromOffset(116, 36)
-	skinsBtn.Position = UDim2.fromOffset(454, 7)
-	skinsBtn.BackgroundColor3 = Color3.fromRGB(185, 85, 255)
+	skinsBtn.Position = UDim2.fromOffset(444, 8)
+	skinsBtn.BackgroundColor3 = Color3.fromRGB(235, 68, 155)
 	skinsBtn.Font = Enum.Font.GothamBlack
 	skinsBtn.Text = "✨ SKINS [K]"
 	skinsBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 	skinsBtn.TextSize = 13
 	skinsBtn.BorderSizePixel = 0
 	makeCorner(skinsBtn, 9)
-	makeStroke(skinsBtn, Color3.fromRGB(235, 165, 255), 1.3)
-	makeGradient(skinsBtn, Color3.fromRGB(205, 95, 255), Color3.fromRGB(125, 45, 220), 90)
+	makeStroke(skinsBtn, Color3.fromRGB(255, 160, 215), 1.3)
+	makeGradient(skinsBtn, Color3.fromRGB(255, 75, 165), Color3.fromRGB(165, 45, 215), 90)
 	skinsBtn.Parent = lobbyTopBar
 	skinsBtn.MouseButton1Click:Connect(function()
 		if soundCtrl then soundCtrl.Play("UIClick") end
 		if openSkinsCallback then openSkinsCallback() elseif openShopCallback then openShopCallback() end
+	end)
+
+	-- AI Bot Difficulty Selector (cycles Easy -> Normal -> Hard -> Insane)
+	local diffIdx = 2 -- Normal
+	local botDiffBtn = Instance.new("TextButton")
+	botDiffBtn.Name = "BotDiffBtn"
+	botDiffBtn.Size = UDim2.fromOffset(148, 36)
+	botDiffBtn.Position = UDim2.fromOffset(568, 8)
+	botDiffBtn.BackgroundColor3 = Color3.fromRGB(22, 34, 52)
+	botDiffBtn.Font = Enum.Font.GothamBlack
+	botDiffBtn.Text = "🤖 AI: 普通"
+	botDiffBtn.TextColor3 = Config.BotDifficulties.Normal.Color
+	botDiffBtn.TextSize = 13
+	botDiffBtn.BorderSizePixel = 0
+	makeCorner(botDiffBtn, 9)
+	local diffStroke = makeStroke(botDiffBtn, Config.BotDifficulties.Normal.Color, 1.6)
+	botDiffBtn.Parent = lobbyTopBar
+
+	botDiffBtn.MouseButton1Click:Connect(function()
+		if soundCtrl then soundCtrl.Play("UIClick") end
+		diffIdx = (diffIdx % #Config.BotDifficultyOrder) + 1
+		local diffId = Config.BotDifficultyOrder[diffIdx]
+		local spec = (Config.BotDifficulties :: any)[diffId]
+		if spec then
+			botDiffBtn.Text = "🤖 AI: " .. spec.Label
+			botDiffBtn.TextColor3 = spec.Color
+			diffStroke.Color = spec.Color
+			Remotes.GetEvent("SetBotDifficulty"):FireServer(diffId)
+		end
 	end)
 
 	-- Match FT5 Esports Scoreboard
@@ -7196,104 +7418,177 @@ local function buildShopUI(parent: ScreenGui)
 	end)
 end
 
+local function populateMapPreview(vp: ViewportFrame, mapSpec: MapsData.MapSpec)
+	vp.Ambient = Color3.fromRGB(220, 195, 230)
+	vp.LightColor = Color3.fromRGB(255, 215, 195)
+	vp.LightDirection = Vector3.new(-1, -1.5, -1)
+
+	local model = Instance.new("Model")
+	model.Name = "MapPreview_" .. mapSpec.Id
+	for idx, p in ipairs(mapSpec.Parts) do
+		if idx > 45 then break end
+		local part = Instance.new(p.Class or "Part") :: BasePart
+		part.Size = p.Size
+		local rot = p.Rotation or Vector3.new(0, 0, 0)
+		part.CFrame = CFrame.new(p.Offset) * CFrame.Angles(math.rad(rot.X), math.rad(rot.Y), math.rad(rot.Z))
+		part.Color = p.Color
+		part.Material = p.Material or Enum.Material.SmoothPlastic
+		part.Transparency = p.Transparency or 0
+		part.Anchored = true
+		part.Parent = model
+	end
+	model.Parent = vp
+
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 45
+	cam.CFrame = CFrame.lookAt(Vector3.new(75, 58, 82), Vector3.new(0, 6, 0))
+	cam.Parent = vp
+	vp.CurrentCamera = cam
+end
+
 local function buildMapVoteUI(parent: ScreenGui)
 	mapVoteFrame = Instance.new("Frame")
 	mapVoteFrame.Name = "MapVoteFrame"
-	mapVoteFrame.Size = UDim2.fromOffset(740, 320)
+	mapVoteFrame.Size = UDim2.fromOffset(780, 390)
 	mapVoteFrame.Position = UDim2.fromScale(0.5, 0.5)
 	mapVoteFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-	mapVoteFrame.BackgroundColor3 = Config.Colors.BgDark
-	mapVoteFrame.BackgroundTransparency = 0.08
+	mapVoteFrame.BackgroundColor3 = Color3.fromRGB(26, 16, 42)
+	mapVoteFrame.BackgroundTransparency = 0.04
 	mapVoteFrame.BorderSizePixel = 0
 	mapVoteFrame.Visible = false
 	mapVoteFrame.ZIndex = 32
-	makeCorner(mapVoteFrame, 14)
-	makeStroke(mapVoteFrame, Config.Colors.Gold, 2)
+	makeCorner(mapVoteFrame, 16)
+	makeStroke(mapVoteFrame, Color3.fromRGB(255, 95, 175), 2.5)
 	mapVoteFrame.Parent = parent
 
+	-- GTA 6 Vice City Sunset Header Banner
+	local headerBar = Instance.new("Frame")
+	headerBar.Size = UDim2.new(1, -24, 0, 74)
+	headerBar.Position = UDim2.fromOffset(12, 12)
+	headerBar.BackgroundColor3 = Color3.fromRGB(165, 38, 120)
+	headerBar.BorderSizePixel = 0
+	makeCorner(headerBar, 12)
+	headerBar.Parent = mapVoteFrame
+
+	local hGrad = Instance.new("UIGradient")
+	hGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(235, 58, 145)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 145, 65)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 215, 245)),
+	})
+	hGrad.Parent = headerBar
+
+	local bannerImgId = AssetIds.GetUIImage("HeaderBanner")
+	if bannerImgId then
+		local bImg = Instance.new("ImageLabel")
+		bImg.Size = UDim2.fromScale(1, 1)
+		bImg.BackgroundTransparency = 1
+		bImg.Image = bannerImgId
+		bImg.ImageTransparency = 0.25
+		bImg.ScaleType = Enum.ScaleType.Crop
+		makeCorner(bImg, 12)
+		bImg.Parent = headerBar
+	end
+
 	local title = Instance.new("TextLabel")
-	title.Size = UDim2.new(1, 0, 0, 42)
-	title.Position = UDim2.fromOffset(0, 14)
+	title.Size = UDim2.new(1, 0, 0, 38)
+	title.Position = UDim2.fromOffset(0, 6)
 	title.BackgroundTransparency = 1
 	title.Font = Enum.Font.GothamBlack
-	title.Text = "VOTE NEXT MAP • 票選競技場地圖"
-	title.TextColor3 = Config.Colors.TextPrimary
+	title.Text = "🌴 SELECT ARENA MAP • 選擇對戰地圖"
+	title.TextColor3 = Color3.new(1, 1, 1)
+	title.TextStrokeTransparency = 0.35
 	title.TextSize = 24
-	title.Parent = mapVoteFrame
+	title.ZIndex = 3
+	title.Parent = headerBar
 
 	mapVoteTimerLabel = Instance.new("TextLabel")
 	mapVoteTimerLabel.Size = UDim2.new(1, 0, 0, 24)
-	mapVoteTimerLabel.Position = UDim2.fromOffset(0, 56)
+	mapVoteTimerLabel.Position = UDim2.fromOffset(0, 44)
 	mapVoteTimerLabel.BackgroundTransparency = 1
-	mapVoteTimerLabel.Font = Enum.Font.GothamBold
-	mapVoteTimerLabel.Text = "8 秒後自動開戰"
-	mapVoteTimerLabel.TextColor3 = Config.Colors.Gold
+	mapVoteTimerLabel.Font = Enum.Font.GothamBlack
+	mapVoteTimerLabel.Text = "10 秒後自動開戰（點擊地圖立即選擇）"
+	mapVoteTimerLabel.TextColor3 = Color3.fromRGB(255, 245, 160)
+	mapVoteTimerLabel.TextStrokeTransparency = 0.4
 	mapVoteTimerLabel.TextSize = 15
-	mapVoteTimerLabel.Parent = mapVoteFrame
+	mapVoteTimerLabel.ZIndex = 3
+	mapVoteTimerLabel.Parent = headerBar
 
 	for i, mapId in ipairs(MapsData.MapOrder) do
 		local spec = MapsData.Get(mapId)
 		if not spec then continue end
 
 		local card = Instance.new("TextButton")
-		card.Size = UDim2.fromOffset(216, 196)
-		card.Position = UDim2.fromOffset(26 + (i - 1) * 236, 98)
-		card.BackgroundColor3 = Config.Colors.BgCard
+		card.Size = UDim2.fromOffset(236, 274)
+		card.Position = UDim2.fromOffset(22 + (i - 1) * 250, 98)
+		card.BackgroundColor3 = Color3.fromRGB(34, 22, 54)
 		card.BorderSizePixel = 0
 		card.Text = ""
 		makeCorner(card, 12)
-		makeStroke(card, spec.AccentColor, 2)
+		makeStroke(card, spec.AccentColor, 2.2)
 		card.Parent = mapVoteFrame
 		mapCardButtons[mapId] = card
 
-		local banner = Instance.new("Frame")
-		banner.Size = UDim2.new(1, -16, 0, 68)
-		banner.Position = UDim2.fromOffset(8, 10)
-		banner.BackgroundColor3 = spec.AccentColor
-		banner.BackgroundTransparency = 0.25
-		banner.BorderSizePixel = 0
-		makeCorner(banner, 8)
-		banner.Parent = card
+		-- Live 3D Miniature Arena Preview!
+		local vpFrame = Instance.new("ViewportFrame")
+		vpFrame.Size = UDim2.new(1, -16, 0, 124)
+		vpFrame.Position = UDim2.fromOffset(8, 8)
+		vpFrame.BackgroundColor3 = Color3.fromRGB(58, 32, 86)
+		vpFrame.BorderSizePixel = 0
+		makeCorner(vpFrame, 9)
+		vpFrame.Parent = card
+		populateMapPreview(vpFrame, spec)
 
 		local mName = Instance.new("TextLabel")
-		mName.Size = UDim2.fromScale(1, 1)
+		mName.Size = UDim2.new(1, -16, 0, 28)
+		mName.Position = UDim2.fromOffset(8, 140)
 		mName.BackgroundTransparency = 1
 		mName.Font = Enum.Font.GothamBlack
 		mName.Text = string.upper(spec.Name)
-		mName.TextColor3 = Color3.new(1, 1, 1)
-		mName.TextSize = 22
-		mName.Parent = banner
+		mName.TextColor3 = spec.AccentColor
+		mName.TextSize = 21
+		mName.Parent = card
 
 		local sub = Instance.new("TextLabel")
-		sub.Size = UDim2.new(1, -20, 0, 64)
-		sub.Position = UDim2.fromOffset(10, 90)
+		sub.Size = UDim2.new(1, -20, 0, 52)
+		sub.Position = UDim2.fromOffset(10, 170)
 		sub.BackgroundTransparency = 1
 		sub.Font = Enum.Font.Gotham
 		sub.Text = spec.Subtitle
-		sub.TextColor3 = Config.Colors.TextMuted
-		sub.TextSize = 13
+		sub.TextColor3 = Color3.fromRGB(220, 215, 235)
+		sub.TextSize = 12
 		sub.TextWrapped = true
 		sub.Parent = card
 
 		local voteTag = Instance.new("TextLabel")
 		voteTag.Name = "VoteTag"
-		voteTag.Size = UDim2.new(1, -20, 0, 26)
-		voteTag.Position = UDim2.new(0, 10, 1, -34)
-		voteTag.BackgroundTransparency = 1
+		voteTag.Size = UDim2.new(1, -24, 0, 34)
+		voteTag.Position = UDim2.new(0, 12, 1, -44)
+		voteTag.BackgroundColor3 = spec.AccentColor
+		voteTag.BackgroundTransparency = 0.15
 		voteTag.Font = Enum.Font.GothamBlack
-		voteTag.Text = "點擊投票"
-		voteTag.TextColor3 = Config.Colors.TeamA
+		voteTag.Text = "點擊選擇此地圖"
+		voteTag.TextColor3 = Color3.fromRGB(16, 14, 24)
 		voteTag.TextSize = 14
+		makeCorner(voteTag, 8)
 		voteTag.Parent = card
 
 		card.MouseButton1Click:Connect(function()
+			if deps.SoundController then deps.SoundController.Play("UIClick") end
 			votedMapId = mapId
 			Remotes.GetEvent("VoteMap"):FireServer(mapId)
 			for mId, btn in pairs(mapCardButtons) do
 				local tag = btn:FindFirstChild("VoteTag")
 				if tag and tag:IsA("TextLabel") then
-					tag.Text = if mId == votedMapId then "✔ 已投票" else "點擊投票"
-					tag.TextColor3 = if mId == votedMapId then Config.Colors.Success else Config.Colors.TeamA
+					if mId == mapId then
+						tag.Text = "✔ 已選擇！"
+						tag.BackgroundColor3 = Config.Colors.Success
+						tag.TextColor3 = Config.Colors.BgDark
+					else
+						tag.Text = "點擊選擇此地圖"
+						tag.BackgroundColor3 = Color3.fromRGB(68, 56, 92)
+						tag.TextColor3 = Color3.fromRGB(220, 215, 235)
+					end
 				end
 			end
 		end)
@@ -7483,6 +7778,13 @@ function MenuController.HandleMatchState(state: string, payload: any)
 		isMapVoteOpen = false
 		mapVoteFrame.Visible = false
 		roundBanner.Visible = false
+		if currentTab == "Skins" then
+			currentTab = "Primary"
+		end
+		local rNum = (type(payload) == "table" and payload.Round) or 1
+		if shopTitleLabel then
+			shopTitleLabel.Text = string.format("⚔ ROUND %d 選槍階段 — 重新選擇武器", rNum)
+		end
 		MenuController.SetShopOpen(true, true)
 
 		countdownToken += 1
@@ -7793,7 +8095,7 @@ function MovementController.IsGrounded(): boolean
 	return isHumanoidGrounded(hum)
 end
 
-local function startCrouchOrSlide()
+local function startCrouchOrSlide(isShiftKey: boolean?)
 	if isMenuOpen then return end
 	local _, hum, root = getCharacterParts()
 	if not hum or not root or hum.Health <= 0 then return end
@@ -7803,12 +8105,25 @@ local function startCrouchOrSlide()
 	local speed = horizVel.Magnitude
 	local now = os.clock()
 
-	if grounded and speed >= Config.Movement.SlideTriggerMinSpeed and now >= slideCooldownEnd then
+	local minSpeed = if isShiftKey then 6 else Config.Movement.SlideTriggerMinSpeed
+	local isMoving = speed >= minSpeed or (isShiftKey and hum.MoveDirection.Magnitude > 0.1)
+
+	if grounded and isMoving and now >= slideCooldownEnd then
 		isSliding = true
 		isCrouching = false
 		slideEndTime = now + Config.Movement.SlideDuration
 		slideCooldownEnd = now + Config.Movement.SlideCooldown
-		slideDir = if hum.MoveDirection.Magnitude > 0.1 then hum.MoveDirection.Unit else horizVel.Unit
+		local cam = workspace.CurrentCamera
+		if hum.MoveDirection.Magnitude > 0.1 then
+			slideDir = hum.MoveDirection.Unit
+		elseif speed > 1 then
+			slideDir = horizVel.Unit
+		elseif cam then
+			local look = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
+			slideDir = if look.Magnitude > 0.01 then look.Unit else Vector3.new(0, 0, -1)
+		else
+			slideDir = Vector3.new(0, 0, -1)
+		end
 		slideCurrentSpeed = math.max(Config.Movement.SlideStartSpeed, speed)
 		if soundCtrl then soundCtrl.Play("Slide") end
 	else
@@ -7879,15 +8194,21 @@ function MovementController.Init(soundController: any?)
 
 	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
 		if gameProcessed or isMenuOpen then return end
-		if input.KeyCode == Enum.KeyCode.LeftControl or input.KeyCode == Enum.KeyCode.C then
-			startCrouchOrSlide()
+		if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
+			startCrouchOrSlide(true)
+		elseif input.KeyCode == Enum.KeyCode.LeftControl or input.KeyCode == Enum.KeyCode.C then
+			startCrouchOrSlide(false)
 		elseif input.KeyCode == Enum.KeyCode.Space then
 			handleJumpRequest()
 		end
 	end)
 
 	UserInputService.InputEnded:Connect(function(input: InputObject)
-		if input.KeyCode == Enum.KeyCode.LeftControl or input.KeyCode == Enum.KeyCode.C then
+		if input.KeyCode == Enum.KeyCode.LeftShift
+			or input.KeyCode == Enum.KeyCode.RightShift
+			or input.KeyCode == Enum.KeyCode.LeftControl
+			or input.KeyCode == Enum.KeyCode.C
+		then
 			stopCrouchOrSlide()
 		end
 	end)
@@ -8172,6 +8493,7 @@ local muzzleFlashUntil = 0
 local recoilOffset = Vector3.zero
 local recoilPitch = 0
 local swingProgress = 0
+local throwProgress = 0
 local equipProgress = 0
 local bobTimer = 0
 
@@ -8505,7 +8827,7 @@ local function triggerWeaponFire()
 			lastFireTimes[spec.Id] = now
 			abilityCooldownEnd[spec.Id] = now + (spec.AbilityCooldown or 1.0)
 			Remotes.GetEvent("UseAbility"):FireServer(spec.Id, cam.CFrame.Position, cam.CFrame.LookVector, { Action = "Throw" })
-			swingProgress = 1.0
+			throwProgress = 1.0
 			updateHUDForActiveWeapon()
 			return
 		end
@@ -8734,8 +9056,35 @@ local function handleWeaponEffect(shooterId: number, weaponId: string, origin: V
 		spawnBeam(origin, hitPos, Color3.fromRGB(175, 75, 255), 0.45, 0.22)
 		if isOtherShooter and sfx then sfx.PlayAt("Dash", origin, 0.75) end
 	elseif effectType == "ThrowArc" then
-		spawnBeam(origin, hitPos, col, 0.16, 0.18)
-		if sfx then sfx.PlayAt("MeleeSwing", origin, 0.55) end
+		-- Spawn a real spinning 3D grenade/projectile flying along a parabolic arc!
+		task.spawn(function()
+			local proj = Instance.new("Part")
+			proj.Name = "ThrownProjectileVFX"
+			proj.Shape = Enum.PartType.Cylinder
+			proj.Size = Vector3.new(0.65, 0.45, 0.45)
+			proj.Color = col
+			proj.Material = Enum.Material.Neon
+			proj.Anchored = true
+			proj.CanCollide = false
+			proj.CanQuery = false
+			proj.CanTouch = false
+			proj.CFrame = CFrame.new(origin)
+			proj.Parent = workspace
+
+			local dist = (hitPos - origin).Magnitude
+			local flightTime = math.clamp(dist / 68, 0.22, 0.65)
+			local arcHeight = math.clamp(dist * 0.18, 3.5, 14)
+			local t0 = os.clock()
+			while true do
+				local a = math.clamp((os.clock() - t0) / flightTime, 0, 1)
+				local p = origin:Lerp(hitPos, a) + Vector3.new(0, math.sin(a * math.pi) * arcHeight, 0)
+				proj.CFrame = CFrame.new(p) * CFrame.Angles(a * 14, a * 9, a * 6)
+				if a >= 1 then break end
+				RunService.RenderStepped:Wait()
+			end
+			if proj.Parent then proj:Destroy() end
+		end)
+		if sfx then sfx.PlayAt("MeleeSwing", origin, 0.65) end
 	elseif effectType == "HealEffect" then
 		spawnSphereBurst(origin, 5, Config.Colors.Success, 0.35)
 		if sfx then sfx.PlayAt("Heal", origin, 0.9) end
@@ -8821,8 +9170,9 @@ function WeaponController.Init(weaponDeps: WeaponDeps)
 						grenadeCookStart = nil
 						abilityCooldownEnd["Grenade"] = os.clock() + 30.0
 						Remotes.GetEvent("UseAbility"):FireServer("Grenade", cam.CFrame.Position, cam.CFrame.LookVector, { CookTime = 0 })
+						throwProgress = 1.0
 					end
-					task.delay(0.3, function()
+					task.delay(0.38, function()
 						if activeSlot == 4 then
 							WeaponController.EquipSlot(prev)
 						end
@@ -8845,7 +9195,7 @@ function WeaponController.Init(weaponDeps: WeaponDeps)
 					fireSingleShot(spec, ratio)
 				end
 			end
-			-- Release Cooked Grenade
+			-- Release Cooked Grenade with throw animation
 			if grenadeCookStart then
 				local cookTime = os.clock() - grenadeCookStart
 				grenadeCookStart = nil
@@ -8853,7 +9203,7 @@ function WeaponController.Init(weaponDeps: WeaponDeps)
 				if cam then
 					abilityCooldownEnd["Grenade"] = os.clock() + 30.0
 					Remotes.GetEvent("UseAbility"):FireServer("Grenade", cam.CFrame.Position, cam.CFrame.LookVector, { CookTime = cookTime })
-					swingProgress = 1.0
+					throwProgress = 1.0
 				end
 			end
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
@@ -8939,6 +9289,7 @@ function WeaponController.Init(weaponDeps: WeaponDeps)
 			recoilOffset = recoilOffset:Lerp(Vector3.zero, math.min(1, dt * 14))
 			recoilPitch = recoilPitch + (0 - recoilPitch) * math.min(1, dt * 12)
 			swingProgress = math.max(0, swingProgress - dt * 4.5)
+			throwProgress = math.max(0, throwProgress - dt * 3.4)
 			equipProgress = math.max(0, equipProgress - dt * 5.0)
 			if spec.Id == "Minigun" and minigunSpin > 0.01 then
 				minigunBarrelAngle += dt * (4 + minigunSpin * 26)
@@ -8953,6 +9304,12 @@ function WeaponController.Init(weaponDeps: WeaponDeps)
 				else Vector3.new(0.82, -0.66, -1.62)
 
 			local swingCF = CFrame.Angles(math.rad(-swingProgress * 55), math.rad(swingProgress * 35), 0)
+			local cookCF = if grenadeCookStart then CFrame.new(0.18, 0.28, 0.45) * CFrame.Angles(math.rad(28), math.rad(-12), 0) else CFrame.identity
+			local throwCF = CFrame.identity
+			if throwProgress > 0 then
+				local thrust = math.sin(throwProgress * math.pi)
+				throwCF = CFrame.new(-thrust * 0.25, -thrust * 0.18, -thrust * 1.15) * CFrame.Angles(math.rad(-thrust * 75), math.rad(thrust * 18), 0)
+			end
 			local deflectCF = if isDeflecting then CFrame.new(-0.55, 0.25, 0.2) * CFrame.Angles(0, math.rad(75), math.rad(35)) else CFrame.identity
 			local reloadCF = if isReloading then CFrame.new(0, -0.35, 0) * CFrame.Angles(math.rad(-32), 0, 0) else CFrame.identity
 			local equipCF = CFrame.new(0, -equipProgress * 0.7, 0)
@@ -8962,6 +9319,8 @@ function WeaponController.Init(weaponDeps: WeaponDeps)
 				* equipCF
 				* reloadCF
 				* deflectCF
+				* cookCF
+				* throwCF
 				* swingCF
 				* CFrame.Angles(recoilPitch, 0, 0)
 

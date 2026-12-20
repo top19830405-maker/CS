@@ -19,6 +19,7 @@ local EVENT_NAMES = {
 	"LockLoadout",
 	"SetChainsawState",
 	"EquipSkin",
+	"SetBotDifficulty",
 
 	-- Server -> Client
 	"SyncPlayerData",

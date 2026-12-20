@@ -315,6 +315,33 @@ function BotController.DespawnMatchBot(matchId: string)
 	end
 end
 
+local currentDifficultyId = "Normal"
+
+local function getDifficultySpec()
+	return (Config.BotDifficulties :: any)[currentDifficultyId] or Config.BotDifficulties.Normal
+end
+
+function BotController.SetDifficulty(diffId: string)
+	if (Config.BotDifficulties :: any)[diffId] then
+		currentDifficultyId = diffId
+		local spec = getDifficultySpec()
+		for _, bot in pairs(matchBots) do
+			if bot.Humanoid and bot.Humanoid.Parent then
+				bot.Humanoid.WalkSpeed = spec.WalkSpeed
+			end
+			local bb = bot.Head and bot.Head:FindFirstChild("BotOverhead")
+			local ttl = if bb then bb:FindFirstChild("Title") else nil
+			if ttl and ttl:IsA("TextLabel") then
+				ttl.Text = "🤖 BOT [" .. spec.Label .. "]"
+			end
+		end
+	end
+end
+
+function BotController.GetDifficulty(): string
+	return currentDifficultyId
+end
+
 function BotController.GetMatchBot(matchId: string): Model?
 	local state = matchBots[matchId]
 	return if state then state.Model else nil
@@ -326,13 +353,25 @@ function BotController.Init(deps: {
 	onBotDamagePlayer = deps.OnBotHitPlayer
 	BotController.SpawnRangeDummies()
 
+	Remotes.GetEvent("SetBotDifficulty").OnServerEvent:Connect(function(player: Player, diffId: any)
+		if type(diffId) == "string" and (Config.BotDifficulties :: any)[diffId] then
+			BotController.SetDifficulty(diffId)
+			local spec = getDifficultySpec()
+			Remotes.GetEvent("Announcement"):FireClient(player, "🤖 AI 強度已調整為：" .. spec.Label, spec.Color)
+		end
+	end)
+
 	-- AI Heartbeat loop for all active match bots
 	RunService.Heartbeat:Connect(function()
 		local now = os.clock()
+		local diff = getDifficultySpec()
+
 		for _, bot in pairs(matchBots) do
 			if not bot.Active or bot.Humanoid.Health <= 0 or not bot.Root.Parent then
 				continue
 			end
+
+			bot.Humanoid.WalkSpeed = diff.WalkSpeed
 
 			local targets = bot.GetTargets()
 			local bestTarget: Player? = nil
@@ -368,8 +407,8 @@ function BotController.Init(deps: {
 				-- Strafe & spacing movement
 				if now >= bot.NextStrafeSwitch then
 					bot.StrafeDir = -bot.StrafeDir
-					bot.NextStrafeSwitch = now + 1.0 + math.random() * 1.4
-					if math.random() < 0.35 then
+					bot.NextStrafeSwitch = now + 0.9 + math.random() * 1.2
+					if math.random() < diff.JumpChance then
 						bot.Humanoid.Jump = true
 					end
 				end
@@ -384,15 +423,16 @@ function BotController.Init(deps: {
 				bot.Humanoid:MoveTo(botPos + moveVec)
 			end
 
-			-- Fire at target if line of sight is clear
-			if now - bot.LastFireTime >= 0.38 and bestDist <= 140 then
+			-- Fire at target using selected AI difficulty accuracy & fire rate
+			if now - bot.LastFireTime >= diff.FireInterval and bestDist <= 145 then
 				bot.LastFireTime = now
 				local origin = bot.Head.Position
-				local aimPoint = targetPos + Vector3.new(0, 0.8, 0)
+				local aimPoint = targetPos + Vector3.new(0, 0.85, 0)
+				local sp = diff.Spread
 				local spread = Vector3.new(
-					(math.random() - 0.5) * 3.2,
-					(math.random() - 0.5) * 2.5,
-					(math.random() - 0.5) * 3.2
+					(math.random() - 0.5) * sp,
+					(math.random() - 0.5) * (sp * 0.8),
+					(math.random() - 0.5) * sp
 				)
 				local dir = ((aimPoint + spread) - origin).Unit
 
@@ -405,12 +445,12 @@ function BotController.Init(deps: {
 
 				-- Broadcast tracer visual
 				Remotes.GetEvent("WeaponEffect"):FireAllClients(0, "AssaultRifle", origin, hitPos, "BulletTracer", {
-					Color = Config.Colors.TeamB,
+					Color = diff.Color,
 				})
 
 				if result and result.Instance and bestTarget.Character and result.Instance:IsDescendantOf(bestTarget.Character) then
 					local isHead = result.Instance.Name == "Head"
-					local dmg = if isHead then 15 else 11
+					local dmg = if isHead then diff.HeadDamage else diff.BodyDamage
 					if onBotDamagePlayer then
 						onBotDamagePlayer(bot.Model, bestTarget, dmg, isHead, origin, hitPos)
 					end

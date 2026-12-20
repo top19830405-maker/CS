@@ -145,57 +145,155 @@ local function setupLighting()
 	end
 end
 
+local function buildPalmTree(parent: Instance, basePos: Vector3, height: number, yawDeg: number)
+	local tree = Instance.new("Folder")
+	tree.Name = "VicePalmTree"
+	tree.Parent = parent
+
+	-- Planter box with neon magenta rim
+	makePart({
+		Name = "Planter",
+		Size = Vector3.new(5.5, 1.8, 5.5),
+		CFrame = CFrame.new(basePos + Vector3.new(0, 0.9, 0)),
+		Color = Color3.fromRGB(235, 225, 238),
+		Material = Enum.Material.SmoothPlastic,
+		Parent = tree,
+	})
+	makePart({
+		Name = "PlanterNeon",
+		Size = Vector3.new(5.7, 0.22, 5.7),
+		CFrame = CFrame.new(basePos + Vector3.new(0, 1.82, 0)),
+		Color = Color3.fromRGB(255, 68, 165),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		Parent = tree,
+	})
+
+	-- Gently leaning segmented trunk
+	local yaw = math.rad(yawDeg)
+	local topPos = basePos + Vector3.new(0, 1.8, 0)
+	local segs = 5
+	local segH = height / segs
+	for i = 1, segs do
+		local lean = (i - 1) * 0.55
+		local dx = math.cos(yaw) * lean
+		local dz = math.sin(yaw) * lean
+		local pos = basePos + Vector3.new(dx, 1.8 + (i - 0.5) * segH, dz)
+		local thickness = 1.5 - (i - 1) * 0.14
+		makePart({
+			Name = "Trunk_" .. i,
+			Size = Vector3.new(thickness, segH + 0.3, thickness),
+			CFrame = CFrame.new(pos) * CFrame.Angles(0, -yaw, math.rad(-5 * i)),
+			Color = Color3.fromRGB(142, 98, 68),
+			Material = Enum.Material.Wood,
+			Parent = tree,
+		})
+		topPos = basePos + Vector3.new(dx, 1.8 + i * segH, dz)
+	end
+
+	-- Lush layered tropical palm fronds
+	for i = 0, 5 do
+		local ang = math.rad(i * 60 + yawDeg)
+		local dir = Vector3.new(math.cos(ang), 0, math.sin(ang))
+		local frondPos = topPos + dir * 4.2 + Vector3.new(0, -0.4, 0)
+		makePart({
+			Name = "Frond_" .. i,
+			Size = Vector3.new(8.2, 0.35, 2.2),
+			CFrame = CFrame.lookAt(frondPos, frondPos + dir) * CFrame.Angles(0, math.rad(90), math.rad(-18)),
+			Color = if i % 2 == 0 then Color3.fromRGB(36, 178, 128) else Color3.fromRGB(48, 205, 145),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			Parent = tree,
+		})
+	end
+end
+
 local function buildLobby(parent: Folder)
 	local lobby = Instance.new("Folder")
 	lobby.Name = "Lobby"
 	lobby.Parent = parent
 
 	local origin = MapsData.LobbyOrigin
+	local vicePink = Color3.fromRGB(255, 68, 165)
+	local viceCyan = Color3.fromRGB(0, 240, 255)
+	local viceGold = Color3.fromRGB(255, 175, 58)
 
-	-- Main Lobby Floor (160 x 2 x 160)
+	-- Main GTA 6 Vice City Rooftop Plaza Floor (160 x 2 x 160)
 	makePart({
 		Name = "LobbyFloor",
 		Size = Vector3.new(160, 2, 160),
 		CFrame = CFrame.new(origin + Vector3.new(0, -1, 0)),
-		Color = Color3.fromRGB(36, 40, 52),
+		Color = Color3.fromRGB(52, 46, 72),
 		Material = Enum.Material.SmoothPlastic,
 		Parent = lobby,
 	})
 
-	-- Decorative Neon Hallway Lines
+	-- Bright Art Deco Center Stage Runway
+	makePart({
+		Name = "CenterRunway",
+		Size = Vector3.new(46, 0.16, 108),
+		CFrame = CFrame.new(origin + Vector3.new(0, 0.08, 6)),
+		Color = Color3.fromRGB(68, 56, 94),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		Parent = lobby,
+	})
+
+	-- Vibrant GTA 6 Vice Sunset Neon Hallway Strips
 	makePart({
 		Name = "HallLineWest",
-		Size = Vector3.new(0.8, 0.12, 86),
-		CFrame = CFrame.new(origin + Vector3.new(-22, 0.06, 0)),
-		Color = Config.Colors.TeamA,
+		Size = Vector3.new(0.9, 0.18, 108),
+		CFrame = CFrame.new(origin + Vector3.new(-23, 0.09, 6)),
+		Color = viceCyan,
 		Material = Enum.Material.Neon,
 		CanCollide = false,
 		Parent = lobby,
 	})
 	makePart({
 		Name = "HallLineEast",
-		Size = Vector3.new(0.8, 0.12, 86),
-		CFrame = CFrame.new(origin + Vector3.new(22, 0.06, 0)),
-		Color = Config.Colors.TeamB,
+		Size = Vector3.new(0.9, 0.18, 108),
+		CFrame = CFrame.new(origin + Vector3.new(23, 0.09, 6)),
+		Color = vicePink,
 		Material = Enum.Material.Neon,
 		CanCollide = false,
 		Parent = lobby,
 	})
 	makePart({
 		Name = "HallCenterLine",
-		Size = Vector3.new(0.5, 0.1, 86),
-		CFrame = CFrame.new(origin + Vector3.new(0, 0.05, 0)),
-		Color = Color3.fromRGB(120, 130, 155),
+		Size = Vector3.new(0.6, 0.16, 108),
+		CFrame = CFrame.new(origin + Vector3.new(0, 0.08, 6)),
+		Color = viceGold,
 		Material = Enum.Material.Neon,
 		CanCollide = false,
 		Parent = lobby,
 	})
 
-	-- Perimeter Low Walls around Lobby
-	makePart({ Name = "LobbyWallN", Size = Vector3.new(164, 18, 3), CFrame = CFrame.new(origin + Vector3.new(0, 9, -81.5)), Color = Color3.fromRGB(28, 32, 42), Material = Enum.Material.Metal, Parent = lobby })
-	makePart({ Name = "LobbyWallS", Size = Vector3.new(164, 14, 3), CFrame = CFrame.new(origin + Vector3.new(0, 7, 81.5)), Color = Color3.fromRGB(28, 32, 42), Material = Enum.Material.Metal, Parent = lobby })
-	makePart({ Name = "LobbyWallW", Size = Vector3.new(3, 14, 160), CFrame = CFrame.new(origin + Vector3.new(-81.5, 7, 0)), Color = Color3.fromRGB(28, 32, 42), Material = Enum.Material.Metal, Parent = lobby })
-	makePart({ Name = "LobbyWallE", Size = Vector3.new(3, 14, 160), CFrame = CFrame.new(origin + Vector3.new(81.5, 7, 0)), Color = Color3.fromRGB(28, 32, 42), Material = Enum.Material.Metal, Parent = lobby })
+	-- Sleek Low Art Deco Rooftop Railings (keeps the GTA 6 sunset skyline wide open!)
+	local wallCol = Color3.fromRGB(232, 224, 240)
+	makePart({ Name = "LobbyWallN", Size = Vector3.new(164, 14, 3), CFrame = CFrame.new(origin + Vector3.new(0, 7, -81.5)), Color = Color3.fromRGB(58, 44, 82), Material = Enum.Material.SmoothPlastic, Parent = lobby })
+	makePart({ Name = "LobbyWallS", Size = Vector3.new(164, 4.5, 2.5), CFrame = CFrame.new(origin + Vector3.new(0, 2.25, 81.25)), Color = wallCol, Material = Enum.Material.SmoothPlastic, Parent = lobby })
+	makePart({ Name = "LobbyWallW", Size = Vector3.new(2.5, 4.5, 160), CFrame = CFrame.new(origin + Vector3.new(-81.25, 2.25, 0)), Color = wallCol, Material = Enum.Material.SmoothPlastic, Parent = lobby })
+	makePart({ Name = "LobbyWallE", Size = Vector3.new(2.5, 4.5, 160), CFrame = CFrame.new(origin + Vector3.new(81.25, 2.25, 0)), Color = wallCol, Material = Enum.Material.SmoothPlastic, Parent = lobby })
+
+	-- Neon Perimeter Rim Strips on Top of Railings
+	makePart({ Name = "RimS", Size = Vector3.new(164, 0.35, 2.7), CFrame = CFrame.new(origin + Vector3.new(0, 4.65, 81.25)), Color = vicePink, Material = Enum.Material.Neon, CanCollide = false, Parent = lobby })
+	makePart({ Name = "RimW", Size = Vector3.new(2.7, 0.35, 160), CFrame = CFrame.new(origin + Vector3.new(-81.25, 4.65, 0)), Color = viceCyan, Material = Enum.Material.Neon, CanCollide = false, Parent = lobby })
+	makePart({ Name = "RimE", Size = Vector3.new(2.7, 0.35, 160), CFrame = CFrame.new(origin + Vector3.new(81.25, 4.65, 0)), Color = vicePink, Material = Enum.Material.Neon, CanCollide = false, Parent = lobby })
+
+	-- 8 Stylized GTA 6 Miami Palm Trees framing the Rooftop Plaza
+	local palmSpots = {
+		{ Pos = Vector3.new(-52, 0, 56), H = 20, Yaw = 35 },
+		{ Pos = Vector3.new(52, 0, 56), H = 21, Yaw = 145 },
+		{ Pos = Vector3.new(-56, 0, 18), H = 22, Yaw = 15 },
+		{ Pos = Vector3.new(56, 0, 18), H = 19, Yaw = 165 },
+		{ Pos = Vector3.new(-56, 0, -22), H = 21, Yaw = -15 },
+		{ Pos = Vector3.new(56, 0, -22), H = 22, Yaw = 195 },
+		{ Pos = Vector3.new(-42, 0, 66), H = 18, Yaw = 60 },
+		{ Pos = Vector3.new(42, 0, 66), H = 18, Yaw = 120 },
+	}
+	for _, pt in ipairs(palmSpots) do
+		buildPalmTree(lobby, origin + pt.Pos, pt.H, pt.Yaw)
+	end
 
 	-- Remove pre-baked edit-mode floor if present (replaced by LobbyFloor above)
 	local preFloor = workspace:FindFirstChild("LobbyBaseFloor")
@@ -227,16 +325,21 @@ local function buildLobby(parent: Folder)
 		sp.Parent = lobby
 	end
 
-	-- Welcome Archway near Spawn
+	-- Grand GTA 6 Vice City Welcome Archway (Dual Neon Pillars + Overhead Sign)
+	makePart({ Name = "ArchPillarL", Size = Vector3.new(2.2, 16, 2.2), CFrame = CFrame.new(origin + Vector3.new(-16, 8, 42)), Color = wallCol, Material = Enum.Material.SmoothPlastic, Parent = lobby })
+	makePart({ Name = "ArchNeonL", Size = Vector3.new(0.45, 16, 2.4), CFrame = CFrame.new(origin + Vector3.new(-14.9, 8, 42)), Color = viceCyan, Material = Enum.Material.Neon, CanCollide = false, Parent = lobby })
+	makePart({ Name = "ArchPillarR", Size = Vector3.new(2.2, 16, 2.2), CFrame = CFrame.new(origin + Vector3.new(16, 8, 42)), Color = wallCol, Material = Enum.Material.SmoothPlastic, Parent = lobby })
+	makePart({ Name = "ArchNeonR", Size = Vector3.new(0.45, 16, 2.4), CFrame = CFrame.new(origin + Vector3.new(14.9, 8, 42)), Color = vicePink, Material = Enum.Material.Neon, CanCollide = false, Parent = lobby })
 	local arch = makePart({
 		Name = "WelcomeSignPart",
-		Size = Vector3.new(26, 5, 1.5),
-		CFrame = CFrame.new(origin + Vector3.new(0, 12, 44)),
-		Color = Color3.fromRGB(20, 24, 34),
-		Material = Enum.Material.Metal,
+		Size = Vector3.new(34, 4.8, 1.8),
+		CFrame = CFrame.new(origin + Vector3.new(0, 15.5, 42)),
+		Color = Color3.fromRGB(34, 20, 54),
+		Material = Enum.Material.SmoothPlastic,
 		Parent = lobby,
 	})
-	createBillboard(arch, "RIVALS ARENA", "踩上對決板開始 1v1~5v5 或 VS BOT | 按 [B] 開啟武器商店", Config.Colors.Gold, 0)
+	makePart({ Name = "ArchTopNeon", Size = Vector3.new(34.4, 0.4, 2.0), CFrame = CFrame.new(origin + Vector3.new(0, 18.0, 42)), Color = viceGold, Material = Enum.Material.Neon, CanCollide = false, Parent = lobby })
+	createBillboard(arch, "🌴 RIVALS • VICE ARENA", "Shift 滑行 | [B] 武器商店 | [K] GTA6 皮膚 | 頂部按鈕可調 AI 強度", vicePink, 0)
 
 	-- Build 6 Duel Pad Pairs along Z = -30 .. +30
 	local padsFolder = Instance.new("Folder")

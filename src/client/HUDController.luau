@@ -209,27 +209,27 @@ local function buildCrosshair(parent: ScreenGui)
 end
 
 local function buildTopBars(parent: ScreenGui)
-	-- RIVALS Glossy Lobby Top Bar (Keys, Level, WinStreak, WEAPONS [B], SKINS [K])
+	-- RIVALS Glossy Lobby Top Bar (Keys, Level, WinStreak, WEAPONS [B], SKINS [K], AI Difficulty)
 	lobbyTopBar = Instance.new("Frame")
 	lobbyTopBar.Name = "LobbyTopBar"
-	lobbyTopBar.Size = UDim2.fromOffset(580, 50)
+	lobbyTopBar.Size = UDim2.fromOffset(728, 52)
 	lobbyTopBar.Position = UDim2.new(0.5, 0, 0, 14)
 	lobbyTopBar.AnchorPoint = Vector2.new(0.5, 0)
-	lobbyTopBar.BackgroundColor3 = Color3.fromRGB(20, 25, 38)
+	lobbyTopBar.BackgroundColor3 = Color3.fromRGB(28, 18, 44)
 	lobbyTopBar.BackgroundTransparency = 0.08
 	lobbyTopBar.BorderSizePixel = 0
 	makeCorner(lobbyTopBar, 14)
-	makeStroke(lobbyTopBar, Config.Colors.TeamA, 1.8)
-	makeGradient(lobbyTopBar, Color3.fromRGB(28, 36, 56), Color3.fromRGB(13, 17, 26), 90)
+	makeStroke(lobbyTopBar, Color3.fromRGB(255, 85, 165), 1.8)
+	makeGradient(lobbyTopBar, Color3.fromRGB(52, 24, 68), Color3.fromRGB(18, 16, 34), 90)
 	lobbyTopBar.Parent = parent
 
 	keysTopLabel = Instance.new("TextLabel")
 	keysTopLabel.Size = UDim2.fromOffset(105, 34)
-	keysTopLabel.Position = UDim2.fromOffset(12, 8)
+	keysTopLabel.Position = UDim2.fromOffset(12, 9)
 	keysTopLabel.BackgroundColor3 = Color3.fromRGB(35, 30, 18)
 	keysTopLabel.BackgroundTransparency = 0.2
 	keysTopLabel.Font = Enum.Font.GothamBlack
-	keysTopLabel.Text = "🗝️ 30"
+	keysTopLabel.Text = "🗝️ 150"
 	keysTopLabel.TextColor3 = Config.Colors.Gold
 	keysTopLabel.TextSize = 17
 	makeCorner(keysTopLabel, 9)
@@ -237,8 +237,8 @@ local function buildTopBars(parent: ScreenGui)
 	keysTopLabel.Parent = lobbyTopBar
 
 	levelTopLabel = Instance.new("TextLabel")
-	levelTopLabel.Size = UDim2.fromOffset(92, 34)
-	levelTopLabel.Position = UDim2.fromOffset(125, 8)
+	levelTopLabel.Size = UDim2.fromOffset(90, 34)
+	levelTopLabel.Position = UDim2.fromOffset(125, 9)
 	levelTopLabel.BackgroundColor3 = Color3.fromRGB(24, 34, 52)
 	levelTopLabel.BackgroundTransparency = 0.2
 	levelTopLabel.Font = Enum.Font.GothamBlack
@@ -250,8 +250,8 @@ local function buildTopBars(parent: ScreenGui)
 	levelTopLabel.Parent = lobbyTopBar
 
 	streakTopLabel = Instance.new("TextLabel")
-	streakTopLabel.Size = UDim2.fromOffset(82, 34)
-	streakTopLabel.Position = UDim2.fromOffset(225, 8)
+	streakTopLabel.Size = UDim2.fromOffset(78, 34)
+	streakTopLabel.Position = UDim2.fromOffset(223, 9)
 	streakTopLabel.BackgroundColor3 = Color3.fromRGB(45, 20, 26)
 	streakTopLabel.BackgroundTransparency = 0.2
 	streakTopLabel.Font = Enum.Font.GothamBlack
@@ -263,8 +263,8 @@ local function buildTopBars(parent: ScreenGui)
 	streakTopLabel.Parent = lobbyTopBar
 
 	local shopBtn = Instance.new("TextButton")
-	shopBtn.Size = UDim2.fromOffset(128, 36)
-	shopBtn.Position = UDim2.fromOffset(318, 7)
+	shopBtn.Size = UDim2.fromOffset(126, 36)
+	shopBtn.Position = UDim2.fromOffset(310, 8)
 	shopBtn.BackgroundColor3 = Config.Colors.TeamA
 	shopBtn.Font = Enum.Font.GothamBlack
 	shopBtn.Text = "WEAPONS [B]"
@@ -281,20 +281,49 @@ local function buildTopBars(parent: ScreenGui)
 
 	local skinsBtn = Instance.new("TextButton")
 	skinsBtn.Size = UDim2.fromOffset(116, 36)
-	skinsBtn.Position = UDim2.fromOffset(454, 7)
-	skinsBtn.BackgroundColor3 = Color3.fromRGB(185, 85, 255)
+	skinsBtn.Position = UDim2.fromOffset(444, 8)
+	skinsBtn.BackgroundColor3 = Color3.fromRGB(235, 68, 155)
 	skinsBtn.Font = Enum.Font.GothamBlack
 	skinsBtn.Text = "✨ SKINS [K]"
 	skinsBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 	skinsBtn.TextSize = 13
 	skinsBtn.BorderSizePixel = 0
 	makeCorner(skinsBtn, 9)
-	makeStroke(skinsBtn, Color3.fromRGB(235, 165, 255), 1.3)
-	makeGradient(skinsBtn, Color3.fromRGB(205, 95, 255), Color3.fromRGB(125, 45, 220), 90)
+	makeStroke(skinsBtn, Color3.fromRGB(255, 160, 215), 1.3)
+	makeGradient(skinsBtn, Color3.fromRGB(255, 75, 165), Color3.fromRGB(165, 45, 215), 90)
 	skinsBtn.Parent = lobbyTopBar
 	skinsBtn.MouseButton1Click:Connect(function()
 		if soundCtrl then soundCtrl.Play("UIClick") end
 		if openSkinsCallback then openSkinsCallback() elseif openShopCallback then openShopCallback() end
+	end)
+
+	-- AI Bot Difficulty Selector (cycles Easy -> Normal -> Hard -> Insane)
+	local diffIdx = 2 -- Normal
+	local botDiffBtn = Instance.new("TextButton")
+	botDiffBtn.Name = "BotDiffBtn"
+	botDiffBtn.Size = UDim2.fromOffset(148, 36)
+	botDiffBtn.Position = UDim2.fromOffset(568, 8)
+	botDiffBtn.BackgroundColor3 = Color3.fromRGB(22, 34, 52)
+	botDiffBtn.Font = Enum.Font.GothamBlack
+	botDiffBtn.Text = "🤖 AI: 普通"
+	botDiffBtn.TextColor3 = Config.BotDifficulties.Normal.Color
+	botDiffBtn.TextSize = 13
+	botDiffBtn.BorderSizePixel = 0
+	makeCorner(botDiffBtn, 9)
+	local diffStroke = makeStroke(botDiffBtn, Config.BotDifficulties.Normal.Color, 1.6)
+	botDiffBtn.Parent = lobbyTopBar
+
+	botDiffBtn.MouseButton1Click:Connect(function()
+		if soundCtrl then soundCtrl.Play("UIClick") end
+		diffIdx = (diffIdx % #Config.BotDifficultyOrder) + 1
+		local diffId = Config.BotDifficultyOrder[diffIdx]
+		local spec = (Config.BotDifficulties :: any)[diffId]
+		if spec then
+			botDiffBtn.Text = "🤖 AI: " .. spec.Label
+			botDiffBtn.TextColor3 = spec.Color
+			diffStroke.Color = spec.Color
+			Remotes.GetEvent("SetBotDifficulty"):FireServer(diffId)
+		end
 	end)
 
 	-- Match FT5 Esports Scoreboard

@@ -10,12 +10,61 @@ Config.Gravity = 196.2
 
 -- Match Phase Durations (seconds)
 Config.DuelPadCountdown = 3
-Config.MapVoteDuration = 8
-Config.LoadoutSelectDuration = 10
+Config.MapVoteDuration = 10
+Config.LoadoutSelectDuration = 15
 Config.RoundIntroDuration = 2
 Config.RoundActiveDuration = 90
 Config.RoundEndDuration = 3
 Config.MatchEndDuration = 6
+
+-- AI Bot Difficulty Tiers (Easy / Normal / Hard / Insane)
+Config.BotDifficultyOrder = { "Easy", "Normal", "Hard", "Insane" }
+Config.BotDifficulties = {
+	Easy = {
+		Id = "Easy",
+		Label = "簡單 EASY",
+		FireInterval = 0.68,
+		Spread = 6.2,
+		BodyDamage = 7,
+		HeadDamage = 10,
+		WalkSpeed = 13,
+		JumpChance = 0.15,
+		Color = Color3.fromRGB(46, 213, 115),
+	},
+	Normal = {
+		Id = "Normal",
+		Label = "普通 NORMAL",
+		FireInterval = 0.40,
+		Spread = 3.2,
+		BodyDamage = 11,
+		HeadDamage = 15,
+		WalkSpeed = 17,
+		JumpChance = 0.35,
+		Color = Color3.fromRGB(0, 229, 255),
+	},
+	Hard = {
+		Id = "Hard",
+		Label = "困難 HARD",
+		FireInterval = 0.24,
+		Spread = 1.6,
+		BodyDamage = 14,
+		HeadDamage = 20,
+		WalkSpeed = 20,
+		JumpChance = 0.50,
+		Color = Color3.fromRGB(255, 165, 45),
+	},
+	Insane = {
+		Id = "Insane",
+		Label = "地獄 INSANE",
+		FireInterval = 0.15,
+		Spread = 0.75,
+		BodyDamage = 16,
+		HeadDamage = 24,
+		WalkSpeed = 22,
+		JumpChance = 0.65,
+		Color = Color3.fromRGB(255, 56, 128),
+	},
+}
 
 -- Movement Parameters
 Config.Movement = {
@@ -48,10 +97,10 @@ Config.Movement = {
 
 -- Economy & Progression
 Config.Economy = {
-	StartingKeys = 30,
-	MatchWinKeys = 5,
-	MatchLossKeys = 2,
-	LevelUpKeys = 5,
+	StartingKeys = 150,
+	MatchWinKeys = 8,
+	MatchLossKeys = 3,
+	LevelUpKeys = 10,
 
 	KillXP = 25,
 	HeadshotBonusXP = 10,

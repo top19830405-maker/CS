@@ -63,6 +63,7 @@ local muzzleFlashUntil = 0
 local recoilOffset = Vector3.zero
 local recoilPitch = 0
 local swingProgress = 0
+local throwProgress = 0
 local equipProgress = 0
 local bobTimer = 0
 
@@ -396,7 +397,7 @@ local function triggerWeaponFire()
 			lastFireTimes[spec.Id] = now
 			abilityCooldownEnd[spec.Id] = now + (spec.AbilityCooldown or 1.0)
 			Remotes.GetEvent("UseAbility"):FireServer(spec.Id, cam.CFrame.Position, cam.CFrame.LookVector, { Action = "Throw" })
-			swingProgress = 1.0
+			throwProgress = 1.0
 			updateHUDForActiveWeapon()
 			return
 		end
@@ -625,8 +626,35 @@ local function handleWeaponEffect(shooterId: number, weaponId: string, origin: V
 		spawnBeam(origin, hitPos, Color3.fromRGB(175, 75, 255), 0.45, 0.22)
 		if isOtherShooter and sfx then sfx.PlayAt("Dash", origin, 0.75) end
 	elseif effectType == "ThrowArc" then
-		spawnBeam(origin, hitPos, col, 0.16, 0.18)
-		if sfx then sfx.PlayAt("MeleeSwing", origin, 0.55) end
+		-- Spawn a real spinning 3D grenade/projectile flying along a parabolic arc!
+		task.spawn(function()
+			local proj = Instance.new("Part")
+			proj.Name = "ThrownProjectileVFX"
+			proj.Shape = Enum.PartType.Cylinder
+			proj.Size = Vector3.new(0.65, 0.45, 0.45)
+			proj.Color = col
+			proj.Material = Enum.Material.Neon
+			proj.Anchored = true
+			proj.CanCollide = false
+			proj.CanQuery = false
+			proj.CanTouch = false
+			proj.CFrame = CFrame.new(origin)
+			proj.Parent = workspace
+
+			local dist = (hitPos - origin).Magnitude
+			local flightTime = math.clamp(dist / 68, 0.22, 0.65)
+			local arcHeight = math.clamp(dist * 0.18, 3.5, 14)
+			local t0 = os.clock()
+			while true do
+				local a = math.clamp((os.clock() - t0) / flightTime, 0, 1)
+				local p = origin:Lerp(hitPos, a) + Vector3.new(0, math.sin(a * math.pi) * arcHeight, 0)
+				proj.CFrame = CFrame.new(p) * CFrame.Angles(a * 14, a * 9, a * 6)
+				if a >= 1 then break end
+				RunService.RenderStepped:Wait()
+			end
+			if proj.Parent then proj:Destroy() end
+		end)
+		if sfx then sfx.PlayAt("MeleeSwing", origin, 0.65) end
 	elseif effectType == "HealEffect" then
 		spawnSphereBurst(origin, 5, Config.Colors.Success, 0.35)
 		if sfx then sfx.PlayAt("Heal", origin, 0.9) end
@@ -712,8 +740,9 @@ function WeaponController.Init(weaponDeps: WeaponDeps)
 						grenadeCookStart = nil
 						abilityCooldownEnd["Grenade"] = os.clock() + 30.0
 						Remotes.GetEvent("UseAbility"):FireServer("Grenade", cam.CFrame.Position, cam.CFrame.LookVector, { CookTime = 0 })
+						throwProgress = 1.0
 					end
-					task.delay(0.3, function()
+					task.delay(0.38, function()
 						if activeSlot == 4 then
 							WeaponController.EquipSlot(prev)
 						end
@@ -736,7 +765,7 @@ function WeaponController.Init(weaponDeps: WeaponDeps)
 					fireSingleShot(spec, ratio)
 				end
 			end
-			-- Release Cooked Grenade
+			-- Release Cooked Grenade with throw animation
 			if grenadeCookStart then
 				local cookTime = os.clock() - grenadeCookStart
 				grenadeCookStart = nil
@@ -744,7 +773,7 @@ function WeaponController.Init(weaponDeps: WeaponDeps)
 				if cam then
 					abilityCooldownEnd["Grenade"] = os.clock() + 30.0
 					Remotes.GetEvent("UseAbility"):FireServer("Grenade", cam.CFrame.Position, cam.CFrame.LookVector, { CookTime = cookTime })
-					swingProgress = 1.0
+					throwProgress = 1.0
 				end
 			end
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
@@ -830,6 +859,7 @@ function WeaponController.Init(weaponDeps: WeaponDeps)
 			recoilOffset = recoilOffset:Lerp(Vector3.zero, math.min(1, dt * 14))
 			recoilPitch = recoilPitch + (0 - recoilPitch) * math.min(1, dt * 12)
 			swingProgress = math.max(0, swingProgress - dt * 4.5)
+			throwProgress = math.max(0, throwProgress - dt * 3.4)
 			equipProgress = math.max(0, equipProgress - dt * 5.0)
 			if spec.Id == "Minigun" and minigunSpin > 0.01 then
 				minigunBarrelAngle += dt * (4 + minigunSpin * 26)
@@ -844,6 +874,12 @@ function WeaponController.Init(weaponDeps: WeaponDeps)
 				else Vector3.new(0.82, -0.66, -1.62)
 
 			local swingCF = CFrame.Angles(math.rad(-swingProgress * 55), math.rad(swingProgress * 35), 0)
+			local cookCF = if grenadeCookStart then CFrame.new(0.18, 0.28, 0.45) * CFrame.Angles(math.rad(28), math.rad(-12), 0) else CFrame.identity
+			local throwCF = CFrame.identity
+			if throwProgress > 0 then
+				local thrust = math.sin(throwProgress * math.pi)
+				throwCF = CFrame.new(-thrust * 0.25, -thrust * 0.18, -thrust * 1.15) * CFrame.Angles(math.rad(-thrust * 75), math.rad(thrust * 18), 0)
+			end
 			local deflectCF = if isDeflecting then CFrame.new(-0.55, 0.25, 0.2) * CFrame.Angles(0, math.rad(75), math.rad(35)) else CFrame.identity
 			local reloadCF = if isReloading then CFrame.new(0, -0.35, 0) * CFrame.Angles(math.rad(-32), 0, 0) else CFrame.identity
 			local equipCF = CFrame.new(0, -equipProgress * 0.7, 0)
@@ -853,6 +889,8 @@ function WeaponController.Init(weaponDeps: WeaponDeps)
 				* equipCF
 				* reloadCF
 				* deflectCF
+				* cookCF
+				* throwCF
 				* swingCF
 				* CFrame.Angles(recoilPitch, 0, 0)
 

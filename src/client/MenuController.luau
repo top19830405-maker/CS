@@ -718,104 +718,177 @@ local function buildShopUI(parent: ScreenGui)
 	end)
 end
 
+local function populateMapPreview(vp: ViewportFrame, mapSpec: MapsData.MapSpec)
+	vp.Ambient = Color3.fromRGB(220, 195, 230)
+	vp.LightColor = Color3.fromRGB(255, 215, 195)
+	vp.LightDirection = Vector3.new(-1, -1.5, -1)
+
+	local model = Instance.new("Model")
+	model.Name = "MapPreview_" .. mapSpec.Id
+	for idx, p in ipairs(mapSpec.Parts) do
+		if idx > 45 then break end
+		local part = Instance.new(p.Class or "Part") :: BasePart
+		part.Size = p.Size
+		local rot = p.Rotation or Vector3.new(0, 0, 0)
+		part.CFrame = CFrame.new(p.Offset) * CFrame.Angles(math.rad(rot.X), math.rad(rot.Y), math.rad(rot.Z))
+		part.Color = p.Color
+		part.Material = p.Material or Enum.Material.SmoothPlastic
+		part.Transparency = p.Transparency or 0
+		part.Anchored = true
+		part.Parent = model
+	end
+	model.Parent = vp
+
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 45
+	cam.CFrame = CFrame.lookAt(Vector3.new(75, 58, 82), Vector3.new(0, 6, 0))
+	cam.Parent = vp
+	vp.CurrentCamera = cam
+end
+
 local function buildMapVoteUI(parent: ScreenGui)
 	mapVoteFrame = Instance.new("Frame")
 	mapVoteFrame.Name = "MapVoteFrame"
-	mapVoteFrame.Size = UDim2.fromOffset(740, 320)
+	mapVoteFrame.Size = UDim2.fromOffset(780, 390)
 	mapVoteFrame.Position = UDim2.fromScale(0.5, 0.5)
 	mapVoteFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-	mapVoteFrame.BackgroundColor3 = Config.Colors.BgDark
-	mapVoteFrame.BackgroundTransparency = 0.08
+	mapVoteFrame.BackgroundColor3 = Color3.fromRGB(26, 16, 42)
+	mapVoteFrame.BackgroundTransparency = 0.04
 	mapVoteFrame.BorderSizePixel = 0
 	mapVoteFrame.Visible = false
 	mapVoteFrame.ZIndex = 32
-	makeCorner(mapVoteFrame, 14)
-	makeStroke(mapVoteFrame, Config.Colors.Gold, 2)
+	makeCorner(mapVoteFrame, 16)
+	makeStroke(mapVoteFrame, Color3.fromRGB(255, 95, 175), 2.5)
 	mapVoteFrame.Parent = parent
 
+	-- GTA 6 Vice City Sunset Header Banner
+	local headerBar = Instance.new("Frame")
+	headerBar.Size = UDim2.new(1, -24, 0, 74)
+	headerBar.Position = UDim2.fromOffset(12, 12)
+	headerBar.BackgroundColor3 = Color3.fromRGB(165, 38, 120)
+	headerBar.BorderSizePixel = 0
+	makeCorner(headerBar, 12)
+	headerBar.Parent = mapVoteFrame
+
+	local hGrad = Instance.new("UIGradient")
+	hGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(235, 58, 145)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 145, 65)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 215, 245)),
+	})
+	hGrad.Parent = headerBar
+
+	local bannerImgId = AssetIds.GetUIImage("HeaderBanner")
+	if bannerImgId then
+		local bImg = Instance.new("ImageLabel")
+		bImg.Size = UDim2.fromScale(1, 1)
+		bImg.BackgroundTransparency = 1
+		bImg.Image = bannerImgId
+		bImg.ImageTransparency = 0.25
+		bImg.ScaleType = Enum.ScaleType.Crop
+		makeCorner(bImg, 12)
+		bImg.Parent = headerBar
+	end
+
 	local title = Instance.new("TextLabel")
-	title.Size = UDim2.new(1, 0, 0, 42)
-	title.Position = UDim2.fromOffset(0, 14)
+	title.Size = UDim2.new(1, 0, 0, 38)
+	title.Position = UDim2.fromOffset(0, 6)
 	title.BackgroundTransparency = 1
 	title.Font = Enum.Font.GothamBlack
-	title.Text = "VOTE NEXT MAP • 票選競技場地圖"
-	title.TextColor3 = Config.Colors.TextPrimary
+	title.Text = "🌴 SELECT ARENA MAP • 選擇對戰地圖"
+	title.TextColor3 = Color3.new(1, 1, 1)
+	title.TextStrokeTransparency = 0.35
 	title.TextSize = 24
-	title.Parent = mapVoteFrame
+	title.ZIndex = 3
+	title.Parent = headerBar
 
 	mapVoteTimerLabel = Instance.new("TextLabel")
 	mapVoteTimerLabel.Size = UDim2.new(1, 0, 0, 24)
-	mapVoteTimerLabel.Position = UDim2.fromOffset(0, 56)
+	mapVoteTimerLabel.Position = UDim2.fromOffset(0, 44)
 	mapVoteTimerLabel.BackgroundTransparency = 1
-	mapVoteTimerLabel.Font = Enum.Font.GothamBold
-	mapVoteTimerLabel.Text = "8 秒後自動開戰"
-	mapVoteTimerLabel.TextColor3 = Config.Colors.Gold
+	mapVoteTimerLabel.Font = Enum.Font.GothamBlack
+	mapVoteTimerLabel.Text = "10 秒後自動開戰（點擊地圖立即選擇）"
+	mapVoteTimerLabel.TextColor3 = Color3.fromRGB(255, 245, 160)
+	mapVoteTimerLabel.TextStrokeTransparency = 0.4
 	mapVoteTimerLabel.TextSize = 15
-	mapVoteTimerLabel.Parent = mapVoteFrame
+	mapVoteTimerLabel.ZIndex = 3
+	mapVoteTimerLabel.Parent = headerBar
 
 	for i, mapId in ipairs(MapsData.MapOrder) do
 		local spec = MapsData.Get(mapId)
 		if not spec then continue end
 
 		local card = Instance.new("TextButton")
-		card.Size = UDim2.fromOffset(216, 196)
-		card.Position = UDim2.fromOffset(26 + (i - 1) * 236, 98)
-		card.BackgroundColor3 = Config.Colors.BgCard
+		card.Size = UDim2.fromOffset(236, 274)
+		card.Position = UDim2.fromOffset(22 + (i - 1) * 250, 98)
+		card.BackgroundColor3 = Color3.fromRGB(34, 22, 54)
 		card.BorderSizePixel = 0
 		card.Text = ""
 		makeCorner(card, 12)
-		makeStroke(card, spec.AccentColor, 2)
+		makeStroke(card, spec.AccentColor, 2.2)
 		card.Parent = mapVoteFrame
 		mapCardButtons[mapId] = card
 
-		local banner = Instance.new("Frame")
-		banner.Size = UDim2.new(1, -16, 0, 68)
-		banner.Position = UDim2.fromOffset(8, 10)
-		banner.BackgroundColor3 = spec.AccentColor
-		banner.BackgroundTransparency = 0.25
-		banner.BorderSizePixel = 0
-		makeCorner(banner, 8)
-		banner.Parent = card
+		-- Live 3D Miniature Arena Preview!
+		local vpFrame = Instance.new("ViewportFrame")
+		vpFrame.Size = UDim2.new(1, -16, 0, 124)
+		vpFrame.Position = UDim2.fromOffset(8, 8)
+		vpFrame.BackgroundColor3 = Color3.fromRGB(58, 32, 86)
+		vpFrame.BorderSizePixel = 0
+		makeCorner(vpFrame, 9)
+		vpFrame.Parent = card
+		populateMapPreview(vpFrame, spec)
 
 		local mName = Instance.new("TextLabel")
-		mName.Size = UDim2.fromScale(1, 1)
+		mName.Size = UDim2.new(1, -16, 0, 28)
+		mName.Position = UDim2.fromOffset(8, 140)
 		mName.BackgroundTransparency = 1
 		mName.Font = Enum.Font.GothamBlack
 		mName.Text = string.upper(spec.Name)
-		mName.TextColor3 = Color3.new(1, 1, 1)
-		mName.TextSize = 22
-		mName.Parent = banner
+		mName.TextColor3 = spec.AccentColor
+		mName.TextSize = 21
+		mName.Parent = card
 
 		local sub = Instance.new("TextLabel")
-		sub.Size = UDim2.new(1, -20, 0, 64)
-		sub.Position = UDim2.fromOffset(10, 90)
+		sub.Size = UDim2.new(1, -20, 0, 52)
+		sub.Position = UDim2.fromOffset(10, 170)
 		sub.BackgroundTransparency = 1
 		sub.Font = Enum.Font.Gotham
 		sub.Text = spec.Subtitle
-		sub.TextColor3 = Config.Colors.TextMuted
-		sub.TextSize = 13
+		sub.TextColor3 = Color3.fromRGB(220, 215, 235)
+		sub.TextSize = 12
 		sub.TextWrapped = true
 		sub.Parent = card
 
 		local voteTag = Instance.new("TextLabel")
 		voteTag.Name = "VoteTag"
-		voteTag.Size = UDim2.new(1, -20, 0, 26)
-		voteTag.Position = UDim2.new(0, 10, 1, -34)
-		voteTag.BackgroundTransparency = 1
+		voteTag.Size = UDim2.new(1, -24, 0, 34)
+		voteTag.Position = UDim2.new(0, 12, 1, -44)
+		voteTag.BackgroundColor3 = spec.AccentColor
+		voteTag.BackgroundTransparency = 0.15
 		voteTag.Font = Enum.Font.GothamBlack
-		voteTag.Text = "點擊投票"
-		voteTag.TextColor3 = Config.Colors.TeamA
+		voteTag.Text = "點擊選擇此地圖"
+		voteTag.TextColor3 = Color3.fromRGB(16, 14, 24)
 		voteTag.TextSize = 14
+		makeCorner(voteTag, 8)
 		voteTag.Parent = card
 
 		card.MouseButton1Click:Connect(function()
+			if deps.SoundController then deps.SoundController.Play("UIClick") end
 			votedMapId = mapId
 			Remotes.GetEvent("VoteMap"):FireServer(mapId)
 			for mId, btn in pairs(mapCardButtons) do
 				local tag = btn:FindFirstChild("VoteTag")
 				if tag and tag:IsA("TextLabel") then
-					tag.Text = if mId == votedMapId then "✔ 已投票" else "點擊投票"
-					tag.TextColor3 = if mId == votedMapId then Config.Colors.Success else Config.Colors.TeamA
+					if mId == mapId then
+						tag.Text = "✔ 已選擇！"
+						tag.BackgroundColor3 = Config.Colors.Success
+						tag.TextColor3 = Config.Colors.BgDark
+					else
+						tag.Text = "點擊選擇此地圖"
+						tag.BackgroundColor3 = Color3.fromRGB(68, 56, 92)
+						tag.TextColor3 = Color3.fromRGB(220, 215, 235)
+					end
 				end
 			end
 		end)
@@ -1005,6 +1078,13 @@ function MenuController.HandleMatchState(state: string, payload: any)
 		isMapVoteOpen = false
 		mapVoteFrame.Visible = false
 		roundBanner.Visible = false
+		if currentTab == "Skins" then
+			currentTab = "Primary"
+		end
+		local rNum = (type(payload) == "table" and payload.Round) or 1
+		if shopTitleLabel then
+			shopTitleLabel.Text = string.format("⚔ ROUND %d 選槍階段 — 重新選擇武器", rNum)
+		end
 		MenuController.SetShopOpen(true, true)
 
 		countdownToken += 1

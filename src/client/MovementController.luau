@@ -154,7 +154,7 @@ function MovementController.IsGrounded(): boolean
 	return isHumanoidGrounded(hum)
 end
 
-local function startCrouchOrSlide()
+local function startCrouchOrSlide(isShiftKey: boolean?)
 	if isMenuOpen then return end
 	local _, hum, root = getCharacterParts()
 	if not hum or not root or hum.Health <= 0 then return end
@@ -164,12 +164,25 @@ local function startCrouchOrSlide()
 	local speed = horizVel.Magnitude
 	local now = os.clock()
 
-	if grounded and speed >= Config.Movement.SlideTriggerMinSpeed and now >= slideCooldownEnd then
+	local minSpeed = if isShiftKey then 6 else Config.Movement.SlideTriggerMinSpeed
+	local isMoving = speed >= minSpeed or (isShiftKey and hum.MoveDirection.Magnitude > 0.1)
+
+	if grounded and isMoving and now >= slideCooldownEnd then
 		isSliding = true
 		isCrouching = false
 		slideEndTime = now + Config.Movement.SlideDuration
 		slideCooldownEnd = now + Config.Movement.SlideCooldown
-		slideDir = if hum.MoveDirection.Magnitude > 0.1 then hum.MoveDirection.Unit else horizVel.Unit
+		local cam = workspace.CurrentCamera
+		if hum.MoveDirection.Magnitude > 0.1 then
+			slideDir = hum.MoveDirection.Unit
+		elseif speed > 1 then
+			slideDir = horizVel.Unit
+		elseif cam then
+			local look = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
+			slideDir = if look.Magnitude > 0.01 then look.Unit else Vector3.new(0, 0, -1)
+		else
+			slideDir = Vector3.new(0, 0, -1)
+		end
 		slideCurrentSpeed = math.max(Config.Movement.SlideStartSpeed, speed)
 		if soundCtrl then soundCtrl.Play("Slide") end
 	else
@@ -240,15 +253,21 @@ function MovementController.Init(soundController: any?)
 
 	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
 		if gameProcessed or isMenuOpen then return end
-		if input.KeyCode == Enum.KeyCode.LeftControl or input.KeyCode == Enum.KeyCode.C then
-			startCrouchOrSlide()
+		if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
+			startCrouchOrSlide(true)
+		elseif input.KeyCode == Enum.KeyCode.LeftControl or input.KeyCode == Enum.KeyCode.C then
+			startCrouchOrSlide(false)
 		elseif input.KeyCode == Enum.KeyCode.Space then
 			handleJumpRequest()
 		end
 	end)
 
 	UserInputService.InputEnded:Connect(function(input: InputObject)
-		if input.KeyCode == Enum.KeyCode.LeftControl or input.KeyCode == Enum.KeyCode.C then
+		if input.KeyCode == Enum.KeyCode.LeftShift
+			or input.KeyCode == Enum.KeyCode.RightShift
+			or input.KeyCode == Enum.KeyCode.LeftControl
+			or input.KeyCode == Enum.KeyCode.C
+		then
 			stopCrouchOrSlide()
 		end
 	end)
