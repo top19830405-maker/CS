@@ -17,9 +17,23 @@ local MenuController = require(ClientFolder:WaitForChild("MenuController"))
 
 local localPlayer = Players.LocalPlayer
 
+local function setupCameraForCharacter(char: Model?)
+	localPlayer.CameraMode = Enum.CameraMode.LockFirstPerson
+	local cam = workspace.CurrentCamera
+	if cam then
+		cam.CameraType = Enum.CameraType.Custom
+		if char then
+			local hum = char:WaitForChild("Humanoid", 5)
+			if hum and hum:IsA("Humanoid") then
+				cam.CameraSubject = hum
+			end
+		end
+	end
+end
+
 -- Enforce First-Person Camera Mode
-localPlayer.CameraMode = Enum.CameraMode.LockFirstPerson
 UserInputService.MouseIconEnabled = false
+task.spawn(setupCameraForCharacter, localPlayer.Character)
 
 -- Initialize all client controllers in dependency order
 MovementController.Init()
@@ -53,9 +67,9 @@ task.spawn(function()
 	end
 end)
 
--- Reset weapons cleanly on respawn
-localPlayer.CharacterAdded:Connect(function()
-	localPlayer.CameraMode = Enum.CameraMode.LockFirstPerson
+-- Reset weapons and camera cleanly on respawn
+localPlayer.CharacterAdded:Connect(function(char)
+	setupCameraForCharacter(char)
 	WeaponController.ResetAllAmmo()
 end)
 

@@ -6,6 +6,32 @@
       "$className": "Workspace",
       "$properties": {
         "Gravity": 196.2
+      },
+      "LobbyBaseFloor": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "CanCollide": true,
+          "Size": [160, 2, 160],
+          "Position": [0, -1, 0],
+          "Color": [0.141, 0.157, 0.204],
+          "Material": "SmoothPlastic",
+          "TopSurface": "Smooth",
+          "BottomSurface": "Smooth"
+        }
+      },
+      "LobbySpawn": {
+        "$className": "SpawnLocation",
+        "$properties": {
+          "Anchored": true,
+          "CanCollide": true,
+          "Size": [12, 1, 12],
+          "Position": [0, 0.5, 52],
+          "Transparency": 0.85,
+          "Duration": 0,
+          "Color": [0.0, 0.898, 1.0],
+          "Material": "Neon"
+        }
       }
     },
     "Lighting": {

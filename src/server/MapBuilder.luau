@@ -174,10 +174,16 @@ local function buildLobby(parent: Folder)
 	makePart({ Name = "LobbyWallW", Size = Vector3.new(3, 14, 160), CFrame = CFrame.new(origin + Vector3.new(-81.5, 7, 0)), Color = Color3.fromRGB(28, 32, 42), Material = Enum.Material.Metal, Parent = lobby })
 	makePart({ Name = "LobbyWallE", Size = Vector3.new(3, 14, 160), CFrame = CFrame.new(origin + Vector3.new(81.5, 7, 0)), Color = Color3.fromRGB(28, 32, 42), Material = Enum.Material.Metal, Parent = lobby })
 
+	-- Remove pre-baked edit-mode floor if present (replaced by LobbyFloor above)
+	local preFloor = workspace:FindFirstChild("LobbyBaseFloor")
+	if preFloor then
+		preFloor:Destroy()
+	end
+
 	-- Lobby SpawnLocation
 	local existingSpawn = workspace:FindFirstChildOfClass("SpawnLocation")
 	if existingSpawn then
-		existingSpawn.CFrame = CFrame.new(MapsData.LobbySpawn - Vector3.new(0, 2.5, 0))
+		existingSpawn.CFrame = CFrame.new(MapsData.LobbySpawn.X, 0.5, MapsData.LobbySpawn.Z)
 		existingSpawn.Anchored = true
 		existingSpawn.CanCollide = false
 		existingSpawn.CanQuery = false
@@ -188,7 +194,7 @@ local function buildLobby(parent: Folder)
 		local sp = Instance.new("SpawnLocation")
 		sp.Name = "LobbySpawn"
 		sp.Size = Vector3.new(12, 1, 12)
-		sp.CFrame = CFrame.new(MapsData.LobbySpawn - Vector3.new(0, 2.5, 0))
+		sp.CFrame = CFrame.new(MapsData.LobbySpawn.X, 0.5, MapsData.LobbySpawn.Z)
 		sp.Anchored = true
 		sp.CanCollide = false
 		sp.CanQuery = false

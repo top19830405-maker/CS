@@ -35,6 +35,10 @@ local profiles: { [number]: PlayerProfile } = {}
 local dataStore: DataStore? = nil
 
 local function initDataStore()
+	if game.GameId == 0 then
+		dataStore = nil
+		return
+	end
 	local ok, ds = pcall(function()
 		return DataStoreService:GetDataStore("RIVALS_PlayerData_v1")
 	end)

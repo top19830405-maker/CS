@@ -48,11 +48,11 @@ def build_script_item(path: Path, indent: int) -> str:
         f'{pad}<Item class="{cls}" referent="{next_ref()}">',
         f"{pad}\t<Properties>",
         f'{pad}\t\t<string name="Name">{escape(name)}</string>',
-        f'{pad}\t\t<ProtectedString name="Source">{wrap_cdata(source)}</ProtectedString>',
     ]
-    if cls in ("Script", "LocalScript"):
-        lines.append(f'{pad}\t\t<bool name="Disabled">false</bool>')
+    if cls == "Script":
+        lines.append(f'{pad}\t\t<token name="RunContext">0</token>')
     lines.extend([
+        f'{pad}\t\t<string name="Source">{wrap_cdata(source)}</string>',
         f"{pad}\t</Properties>",
         f"{pad}</Item>",
     ])
@@ -81,40 +81,41 @@ def build_rbxlx() -> None:
     server_xml, server_items = build_folder_from_dir("Server", SRC_DIR / "server", 2)
     client_xml, client_items = build_folder_from_dir("Client", SRC_DIR / "client", 3)
 
-    cam_ref = next_ref()
-
-    xml_content = f"""<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
-\t<External>null</External>
-\t<External>nil</External>
+    xml_content = f"""<roblox version="4">
 \t<Item class="Workspace" referent="{next_ref()}">
 \t\t<Properties>
 \t\t\t<string name="Name">Workspace</string>
 \t\t\t<float name="Gravity">196.2</float>
-\t\t\t<Ref name="CurrentCamera">{cam_ref}</Ref>
-\t\t\t<bool name="FilteringEnabled">true</bool>
+\t\t\t<bool name="NeedsPivotMigration">false</bool>
 \t\t</Properties>
-\t\t<Item class="Camera" referent="{cam_ref}">
+\t\t<Item class="Part" referent="{next_ref()}">
 \t\t\t<Properties>
-\t\t\t\t<string name="Name">Camera</string>
-\t\t\t\t<float name="FieldOfView">80</float>
-\t\t\t</Properties>
-\t\t</Item>
-\t\t<Item class="Terrain" referent="{next_ref()}">
-\t\t\t<Properties>
-\t\t\t\t<string name="Name">Terrain</string>
+\t\t\t\t<string name="Name">LobbyBaseFloor</string>
+\t\t\t\t<bool name="Anchored">true</bool>
+\t\t\t\t<bool name="CanCollide">true</bool>
+\t\t\t\t<CoordinateFrame name="CFrame">
+\t\t\t\t\t<X>0</X><Y>-1</Y><Z>0</Z>
+\t\t\t\t\t<R00>1</R00><R01>0</R01><R02>0</R02>
+\t\t\t\t\t<R10>0</R10><R11>1</R11><R12>0</R12>
+\t\t\t\t\t<R20>0</R20><R21>0</R21><R22>1</R22>
+\t\t\t\t</CoordinateFrame>
+\t\t\t\t<Vector3 name="size">
+\t\t\t\t\t<X>160</X><Y>2</Y><Z>160</Z>
+\t\t\t\t</Vector3>
+\t\t\t\t<Color3 name="Color3uint8">
+\t\t\t\t\t<R>0.141</R><G>0.157</G><B>0.204</B>
+\t\t\t\t</Color3>
 \t\t\t</Properties>
 \t\t</Item>
 \t\t<Item class="SpawnLocation" referent="{next_ref()}">
 \t\t\t<Properties>
 \t\t\t\t<string name="Name">LobbySpawn</string>
 \t\t\t\t<bool name="Anchored">true</bool>
-\t\t\t\t<bool name="CanCollide">false</bool>
-\t\t\t\t<float name="Transparency">1</float>
+\t\t\t\t<bool name="CanCollide">true</bool>
+\t\t\t\t<float name="Transparency">0.85</float>
 \t\t\t\t<int name="Duration">0</int>
 \t\t\t\t<CoordinateFrame name="CFrame">
-\t\t\t\t\t<X>0</X>
-\t\t\t\t\t<Y>1.5</Y>
-\t\t\t\t\t<Z>52</Z>
+\t\t\t\t\t<X>0</X><Y>0.5</Y><Z>52</Z>
 \t\t\t\t\t<R00>1</R00><R01>0</R01><R02>0</R02>
 \t\t\t\t\t<R10>0</R10><R11>1</R11><R12>0</R12>
 \t\t\t\t\t<R20>0</R20><R21>0</R21><R22>1</R22>
