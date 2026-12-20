@@ -14,6 +14,7 @@ local MovementController = {}
 
 local localPlayer = Players.LocalPlayer
 local camera = workspace.CurrentCamera
+local soundCtrl: any = nil
 
 -- State
 local isMenuOpen = false
@@ -137,6 +138,7 @@ function MovementController.TriggerScytheDash()
 	hasAirMomentum = true
 	airMomentum = Vector3.new(dashVelocity.X, 0, dashVelocity.Z) * 0.75
 	spawnAirRing(root.Position, Color3.fromRGB(175, 75, 255))
+	if soundCtrl then soundCtrl.Play("Dash") end
 end
 
 function MovementController.GetCurrentSpeed(): number
@@ -169,6 +171,7 @@ local function startCrouchOrSlide()
 		slideCooldownEnd = now + Config.Movement.SlideCooldown
 		slideDir = if hum.MoveDirection.Magnitude > 0.1 then hum.MoveDirection.Unit else horizVel.Unit
 		slideCurrentSpeed = math.max(Config.Movement.SlideStartSpeed, speed)
+		if soundCtrl then soundCtrl.Play("Slide") end
 	else
 		isCrouching = true
 	end
@@ -195,6 +198,7 @@ local function handleJumpRequest()
 		root.AssemblyLinearVelocity = Vector3.new(airMomentum.X, jumpVel, airMomentum.Z)
 		hum:ChangeState(Enum.HumanoidStateType.Jumping)
 		spawnAirRing(root.Position, Config.Colors.TeamA)
+		if soundCtrl then soundCtrl.Play("DoubleJump", 0.75) end
 		return
 	end
 
@@ -210,10 +214,12 @@ local function handleJumpRequest()
 		airMomentum = horiz
 		hasAirMomentum = horiz.Magnitude > Config.Movement.BaseWalkSpeed
 		spawnAirRing(root.Position, Config.Colors.Gold)
+		if soundCtrl then soundCtrl.Play("DoubleJump") end
 	end
 end
 
-function MovementController.Init()
+function MovementController.Init(soundController: any?)
+	soundCtrl = soundController
 	localPlayer.CharacterAdded:Connect(function()
 		resetMovementState()
 	end)

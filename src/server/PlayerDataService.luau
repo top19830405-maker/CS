@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local WeaponsData = require(Shared:WaitForChild("WeaponsData"))
+local SkinsData = require(Shared:WaitForChild("SkinsData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local PlayerDataService = {}
@@ -21,6 +22,8 @@ export type PlayerProfile = {
 	TotalKills: number,
 	TotalWins: number,
 	UnlockedWeapons: { [string]: boolean },
+	UnlockedSkins: { [string]: boolean },
+	EquippedSkin: string,
 	Loadout: {
 		Primary: string,
 		Secondary: string,
@@ -57,6 +60,13 @@ local function createDefaultProfile(): PlayerProfile
 		end
 	end
 
+	local unlockedSkins: { [string]: boolean } = {}
+	for id, skin in pairs(SkinsData.Skins) do
+		if skin.Cost == 0 then
+			unlockedSkins[id] = true
+		end
+	end
+
 	local dailyProgress: { [string]: number } = {}
 	local dailyClaimed: { [string]: boolean } = {}
 	for _, taskDef in ipairs(Config.DailyTasks) do
@@ -73,6 +83,8 @@ local function createDefaultProfile(): PlayerProfile
 		TotalKills = 0,
 		TotalWins = 0,
 		UnlockedWeapons = unlocked,
+		UnlockedSkins = unlockedSkins,
+		EquippedSkin = "CyberCyan",
 		Loadout = {
 			Primary = Config.DefaultLoadout.Primary,
 			Secondary = Config.DefaultLoadout.Secondary,
@@ -104,6 +116,18 @@ local function sanitizeProfile(raw: any): PlayerProfile
 				base.UnlockedWeapons[id] = true
 			end
 		end
+	end
+
+	if type(raw.UnlockedSkins) == "table" then
+		for id, owned in pairs(raw.UnlockedSkins) do
+			if owned == true and SkinsData.Get(id) then
+				base.UnlockedSkins[id] = true
+			end
+		end
+	end
+
+	if type(raw.EquippedSkin) == "string" and SkinsData.Get(raw.EquippedSkin) and base.UnlockedSkins[raw.EquippedSkin] then
+		base.EquippedSkin = raw.EquippedSkin
 	end
 
 	if type(raw.Loadout) == "table" then
@@ -412,6 +436,42 @@ function PlayerDataService.Init()
 		PlayerDataService.SyncToClient(player)
 		return { success = true, message = "已解鎖並裝備 " .. spec.Name, data = profile }
 	end
+
+	local buySkinFn = Remotes.GetFunction("BuySkin")
+	buySkinFn.OnServerInvoke = function(player: Player, skinId: any)
+		if type(skinId) ~= "string" then
+			return { success = false, message = "無效的皮膚 ID" }
+		end
+		local skin = SkinsData.Get(skinId)
+		if not skin then
+			return { success = false, message = "找不到此皮膚" }
+		end
+		local profile = PlayerDataService.GetProfile(player)
+		if profile.UnlockedSkins[skinId] then
+			profile.EquippedSkin = skinId
+			PlayerDataService.SyncToClient(player)
+			return { success = true, message = "已套用皮膚 " .. skin.Name, data = profile }
+		end
+		if profile.Keys < skin.Cost then
+			return { success = false, message = string.format("Keys 不足（需要 %d Keys）", skin.Cost), data = profile }
+		end
+		profile.Keys -= skin.Cost
+		profile.UnlockedSkins[skinId] = true
+		profile.EquippedSkin = skinId
+		refreshLeaderstats(player, profile)
+		PlayerDataService.SyncToClient(player)
+		return { success = true, message = "已解鎖並裝備皮膚 " .. skin.Name, data = profile }
+	end
+
+	local equipSkinEv = Remotes.GetEvent("EquipSkin")
+	equipSkinEv.OnServerEvent:Connect(function(player: Player, skinId: any)
+		if type(skinId) ~= "string" or not SkinsData.Get(skinId) then return end
+		local profile = PlayerDataService.GetProfile(player)
+		if profile.UnlockedSkins[skinId] then
+			profile.EquippedSkin = skinId
+			PlayerDataService.SyncToClient(player)
+		end
+	end)
 
 	local reqFn = Remotes.GetFunction("RequestData")
 	reqFn.OnServerInvoke = function(player: Player)

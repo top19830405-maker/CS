@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local WeaponsData = require(Shared:WaitForChild("WeaponsData"))
+local SkinsData = require(Shared:WaitForChild("SkinsData"))
 local MapsData = require(Shared:WaitForChild("MapsData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
@@ -18,6 +19,7 @@ type MenuDeps = {
 	MovementController: any,
 	WeaponController: any,
 	HUDController: any,
+	SoundController: any?,
 }
 
 local deps: MenuDeps
@@ -55,6 +57,7 @@ local announcementLabel: TextLabel
 local playerProfile: any = nil
 local currentTab = "Primary"
 local selectedWeaponId = "AssaultRifle"
+local selectedSkinId = "CyberCyan"
 local isShopOpen = false
 local isPreRoundSelect = false
 local isMapVoteOpen = false
@@ -86,10 +89,42 @@ local function refreshMouseLock()
 end
 
 local function refreshDetailPane()
+	if currentTab == "Skins" then
+		local skin = SkinsData.Get(selectedSkinId)
+		if not skin then return end
+		local rarityCol = (SkinsData.RarityColors :: any)[skin.Rarity] or Config.Colors.TeamA
+		detailTitle.Text = skin.Name
+		detailTitle.TextColor3 = rarityCol
+		detailDesc.Text = skin.Description
+		detailSpecial.Text = string.format("★ 稀有度：%s  |  套用於全部 24 把武器", string.upper(skin.Rarity))
+		barDmg.Size = UDim2.fromScale(if skin.AnimatedPulse then 1.0 else 0.72, 1)
+		barRate.Size = UDim2.fromScale(math.clamp(0.35 + skin.Reflectance, 0.25, 1), 1)
+		barMob.Size = UDim2.fromScale(if skin.Rarity == "Mythic" then 1.0 elseif skin.Rarity == "Legendary" then 0.88 elseif skin.Rarity == "Epic" then 0.72 elseif skin.Rarity == "Rare" then 0.55 else 0.4, 1)
+
+		local owned = playerProfile and playerProfile.UnlockedSkins and playerProfile.UnlockedSkins[skin.Id] == true
+		local equipped = playerProfile and playerProfile.EquippedSkin == skin.Id
+
+		if equipped then
+			actionBtn.Text = "✔ 使用中 (EQUIPPED)"
+			actionBtn.BackgroundColor3 = Color3.fromRGB(58, 68, 86)
+			actionBtn.TextColor3 = Config.Colors.TextMuted
+		elseif owned then
+			actionBtn.Text = "✨ 套用此皮膚 (EQUIP SKIN)"
+			actionBtn.BackgroundColor3 = rarityCol
+			actionBtn.TextColor3 = Config.Colors.BgDark
+		else
+			actionBtn.Text = string.format("🗝️ 解鎖皮膚 (%d Keys)", skin.Cost)
+			actionBtn.BackgroundColor3 = Config.Colors.Gold
+			actionBtn.TextColor3 = Config.Colors.BgDark
+		end
+		return
+	end
+
 	local spec = WeaponsData.Get(selectedWeaponId)
 	if not spec then return end
 
 	detailTitle.Text = spec.Name
+	detailTitle.TextColor3 = Config.Colors.TeamA
 	detailDesc.Text = spec.Description
 	detailSpecial.Text = "★ 特色：" .. spec.StatsDisplay.Special
 	barDmg.Size = UDim2.fromScale(math.clamp(spec.StatsDisplay.Damage / 100, 0.05, 1), 1)
@@ -100,7 +135,7 @@ local function refreshDetailPane()
 	local equipped = playerProfile and playerProfile.Loadout and playerProfile.Loadout[spec.Slot] == spec.Id
 
 	if equipped then
-		actionBtn.Text = "已裝備 (EQUIPPED)"
+		actionBtn.Text = "✔ 已裝備 (EQUIPPED)"
 		actionBtn.BackgroundColor3 = Color3.fromRGB(58, 68, 86)
 		actionBtn.TextColor3 = Config.Colors.TextMuted
 	elseif owned then
@@ -151,74 +186,165 @@ local function rebuildWeaponGrid()
 		if ch:IsA("TextButton") then ch:Destroy() end
 	end
 
-	local list = (WeaponsData.BySlot :: any)[currentTab] or {}
-	for _, wId in ipairs(list) do
-		local spec = WeaponsData.Get(wId)
-		if not spec then continue end
+	if currentTab == "Skins" then
+		weaponGrid.CanvasSize = UDim2.fromOffset(0, 460)
+		for _, skinId in ipairs(SkinsData.Order) do
+			local skin = SkinsData.Get(skinId)
+			if not skin then continue end
+			local rarityCol = (SkinsData.RarityColors :: any)[skin.Rarity] or Config.Colors.TeamA
+			local owned = playerProfile and playerProfile.UnlockedSkins and playerProfile.UnlockedSkins[skinId] == true
+			local equipped = playerProfile and playerProfile.EquippedSkin == skinId
 
-		local owned = playerProfile and playerProfile.UnlockedWeapons and playerProfile.UnlockedWeapons[wId] == true
-		local equipped = playerProfile and playerProfile.Loadout and playerProfile.Loadout[spec.Slot] == wId
+			local card = Instance.new("TextButton")
+			card.Name = skinId
+			card.Size = UDim2.fromOffset(156, 86)
+			card.BackgroundColor3 = if skinId == selectedSkinId then Config.Colors.BgCardHover else Config.Colors.BgCard
+			card.BorderSizePixel = 0
+			card.Text = ""
+			makeCorner(card, 10)
+			local stCol = if equipped then Config.Colors.TeamA elseif skinId == selectedSkinId then Config.Colors.Gold else rarityCol
+			makeStroke(card, stCol, if equipped or skinId == selectedSkinId then 2.2 else 1.2)
+			card.Parent = weaponGrid
 
-		local card = Instance.new("TextButton")
-		card.Name = wId
-		card.Size = UDim2.fromOffset(156, 86)
-		card.BackgroundColor3 = if wId == selectedWeaponId then Config.Colors.BgCardHover else Config.Colors.BgCard
-		card.BorderSizePixel = 0
-		card.Text = ""
-		makeCorner(card, 8)
-		local stCol = if equipped then Config.Colors.TeamA elseif wId == selectedWeaponId then Config.Colors.Gold else Color3.fromRGB(58, 68, 88)
-		makeStroke(card, stCol, if equipped or wId == selectedWeaponId then 2 else 1)
-		card.Parent = weaponGrid
+			-- 3-band live skin preview swatch (Primary / Secondary / Accent)
+			local sw1 = Instance.new("Frame")
+			sw1.Size = UDim2.new(0.45, -6, 0, 12)
+			sw1.Position = UDim2.fromOffset(8, 8)
+			sw1.BackgroundColor3 = skin.PrimaryColor
+			sw1.BorderSizePixel = 0
+			makeCorner(sw1, 4)
+			sw1.Parent = card
 
-		local swatch = Instance.new("Frame")
-		swatch.Size = UDim2.new(1, -16, 0, 6)
-		swatch.Position = UDim2.fromOffset(8, 8)
-		swatch.BackgroundColor3 = spec.AccentColor
-		swatch.BorderSizePixel = 0
-		makeCorner(swatch, 3)
-		swatch.Parent = card
+			local sw2 = Instance.new("Frame")
+			sw2.Size = UDim2.new(0.25, -4, 0, 12)
+			sw2.Position = UDim2.new(0.45, 4, 0, 8)
+			sw2.BackgroundColor3 = skin.SecondaryColor
+			sw2.BorderSizePixel = 0
+			makeCorner(sw2, 4)
+			sw2.Parent = card
 
-		local nameLbl = Instance.new("TextLabel")
-		nameLbl.Size = UDim2.new(1, -14, 0, 26)
-		nameLbl.Position = UDim2.fromOffset(7, 20)
-		nameLbl.BackgroundTransparency = 1
-		nameLbl.Font = Enum.Font.GothamBlack
-		nameLbl.Text = spec.Name
-		nameLbl.TextColor3 = Config.Colors.TextPrimary
-		nameLbl.TextSize = 15
-		nameLbl.TextXAlignment = Enum.TextXAlignment.Left
-		nameLbl.Parent = card
+			local sw3 = Instance.new("Frame")
+			sw3.Size = UDim2.new(0.30, -10, 0, 12)
+			sw3.Position = UDim2.new(0.70, 2, 0, 8)
+			sw3.BackgroundColor3 = skin.AccentColor
+			sw3.BorderSizePixel = 0
+			makeCorner(sw3, 4)
+			sw3.Parent = card
 
-		local priceLbl = Instance.new("TextLabel")
-		priceLbl.Size = UDim2.new(1, -14, 0, 22)
-		priceLbl.Position = UDim2.fromOffset(7, 54)
-		priceLbl.BackgroundTransparency = 1
-		priceLbl.Font = Enum.Font.GothamBold
-		priceLbl.TextSize = 13
-		priceLbl.TextXAlignment = Enum.TextXAlignment.Left
-		if equipped then
-			priceLbl.Text = "✔ 已裝備"
-			priceLbl.TextColor3 = Config.Colors.TeamA
-		elseif owned then
-			priceLbl.Text = "已解鎖"
-			priceLbl.TextColor3 = Config.Colors.Success
-		else
-			priceLbl.Text = "🗝️ " .. tostring(spec.Cost) .. " Keys"
-			priceLbl.TextColor3 = Config.Colors.Gold
+			local nameLbl = Instance.new("TextLabel")
+			nameLbl.Size = UDim2.new(1, -14, 0, 24)
+			nameLbl.Position = UDim2.fromOffset(7, 26)
+			nameLbl.BackgroundTransparency = 1
+			nameLbl.Font = Enum.Font.GothamBlack
+			nameLbl.Text = skin.Name
+			nameLbl.TextColor3 = Config.Colors.TextPrimary
+			nameLbl.TextSize = 14
+			nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+			nameLbl.Parent = card
+
+			local priceLbl = Instance.new("TextLabel")
+			priceLbl.Size = UDim2.new(1, -14, 0, 20)
+			priceLbl.Position = UDim2.fromOffset(7, 56)
+			priceLbl.BackgroundTransparency = 1
+			priceLbl.Font = Enum.Font.GothamBold
+			priceLbl.TextSize = 12
+			priceLbl.TextXAlignment = Enum.TextXAlignment.Left
+			if equipped then
+				priceLbl.Text = "✔ 使用中"
+				priceLbl.TextColor3 = Config.Colors.TeamA
+			elseif owned then
+				priceLbl.Text = string.upper(skin.Rarity) .. " • 已擁有"
+				priceLbl.TextColor3 = rarityCol
+			else
+				priceLbl.Text = "🗝️ " .. tostring(skin.Cost) .. " • " .. string.upper(skin.Rarity)
+				priceLbl.TextColor3 = Config.Colors.Gold
+			end
+			priceLbl.Parent = card
+
+			card.MouseButton1Click:Connect(function()
+				if deps.SoundController then deps.SoundController.Play("UIClick") end
+				selectedSkinId = skinId
+				rebuildWeaponGrid()
+				refreshDetailPane()
+			end)
 		end
-		priceLbl.Parent = card
+	else
+		weaponGrid.CanvasSize = UDim2.fromOffset(0, 420)
+		local list = (WeaponsData.BySlot :: any)[currentTab] or {}
+		for _, wId in ipairs(list) do
+			local spec = WeaponsData.Get(wId)
+			if not spec then continue end
 
-		card.MouseButton1Click:Connect(function()
-			selectedWeaponId = wId
-			rebuildWeaponGrid()
-			refreshDetailPane()
-		end)
+			local owned = playerProfile and playerProfile.UnlockedWeapons and playerProfile.UnlockedWeapons[wId] == true
+			local equipped = playerProfile and playerProfile.Loadout and playerProfile.Loadout[spec.Slot] == wId
+
+			local card = Instance.new("TextButton")
+			card.Name = wId
+			card.Size = UDim2.fromOffset(156, 86)
+			card.BackgroundColor3 = if wId == selectedWeaponId then Config.Colors.BgCardHover else Config.Colors.BgCard
+			card.BorderSizePixel = 0
+			card.Text = ""
+			makeCorner(card, 10)
+			local stCol = if equipped then Config.Colors.TeamA elseif wId == selectedWeaponId then Config.Colors.Gold else Color3.fromRGB(58, 68, 88)
+			makeStroke(card, stCol, if equipped or wId == selectedWeaponId then 2.2 else 1.2)
+			card.Parent = weaponGrid
+
+			local swatch = Instance.new("Frame")
+			swatch.Size = UDim2.new(1, -16, 0, 7)
+			swatch.Position = UDim2.fromOffset(8, 8)
+			swatch.BackgroundColor3 = spec.AccentColor
+			swatch.BorderSizePixel = 0
+			makeCorner(swatch, 3)
+			swatch.Parent = card
+
+			local nameLbl = Instance.new("TextLabel")
+			nameLbl.Size = UDim2.new(1, -14, 0, 26)
+			nameLbl.Position = UDim2.fromOffset(7, 22)
+			nameLbl.BackgroundTransparency = 1
+			nameLbl.Font = Enum.Font.GothamBlack
+			nameLbl.Text = spec.Name
+			nameLbl.TextColor3 = Config.Colors.TextPrimary
+			nameLbl.TextSize = 15
+			nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+			nameLbl.Parent = card
+
+			local priceLbl = Instance.new("TextLabel")
+			priceLbl.Size = UDim2.new(1, -14, 0, 22)
+			priceLbl.Position = UDim2.fromOffset(7, 54)
+			priceLbl.BackgroundTransparency = 1
+			priceLbl.Font = Enum.Font.GothamBold
+			priceLbl.TextSize = 13
+			priceLbl.TextXAlignment = Enum.TextXAlignment.Left
+			if equipped then
+				priceLbl.Text = "✔ 已裝備"
+				priceLbl.TextColor3 = Config.Colors.TeamA
+			elseif owned then
+				priceLbl.Text = "已解鎖"
+				priceLbl.TextColor3 = Config.Colors.Success
+			else
+				priceLbl.Text = "🗝️ " .. tostring(spec.Cost) .. " Keys"
+				priceLbl.TextColor3 = Config.Colors.Gold
+			end
+			priceLbl.Parent = card
+
+			card.MouseButton1Click:Connect(function()
+				if deps.SoundController then deps.SoundController.Play("UIClick") end
+				selectedWeaponId = wId
+				rebuildWeaponGrid()
+				refreshDetailPane()
+			end)
+		end
 	end
 
 	for slotName, btn in pairs(tabButtons) do
 		local active = (slotName == currentTab)
-		btn.BackgroundColor3 = if active then Config.Colors.TeamA else Config.Colors.BgCard
-		btn.TextColor3 = if active then Config.Colors.BgDark else Config.Colors.TextPrimary
+		if slotName == "Skins" then
+			btn.BackgroundColor3 = if active then Color3.fromRGB(190, 88, 255) else Color3.fromRGB(40, 26, 62)
+			btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+		else
+			btn.BackgroundColor3 = if active then Config.Colors.TeamA else Config.Colors.BgCard
+			btn.TextColor3 = if active then Config.Colors.BgDark else Config.Colors.TextPrimary
+		end
 	end
 end
 
@@ -275,27 +401,30 @@ local function buildShopUI(parent: ScreenGui)
 		MenuController.SetShopOpen(false, false)
 	end)
 
-	-- 4 Category Tabs
-	local slots = { "Primary", "Secondary", "Melee", "Utility" }
+	-- 5 Category Tabs (Primary, Secondary, Melee, Utility, Skins)
+	local slots = { "Primary", "Secondary", "Melee", "Utility", "Skins" }
 	for i, slotName in ipairs(slots) do
 		local tb = Instance.new("TextButton")
-		tb.Size = UDim2.fromOffset(122, 34)
-		tb.Position = UDim2.fromOffset(22 + (i - 1) * 130, 60)
-		tb.BackgroundColor3 = Config.Colors.BgCard
-		tb.Font = Enum.Font.GothamBold
-		tb.Text = string.upper(slotName)
+		tb.Size = UDim2.fromOffset(100, 34)
+		tb.Position = UDim2.fromOffset(22 + (i - 1) * 104, 60)
+		tb.BackgroundColor3 = if slotName == "Skins" then Color3.fromRGB(40, 26, 62) else Config.Colors.BgCard
+		tb.Font = Enum.Font.GothamBlack
+		tb.Text = if slotName == "Skins" then "✨ SKINS" else string.upper(slotName)
 		tb.TextColor3 = Config.Colors.TextPrimary
-		tb.TextSize = 14
+		tb.TextSize = 13
 		tb.BorderSizePixel = 0
 		makeCorner(tb, 8)
 		tb.Parent = shopFrame
 		tabButtons[slotName] = tb
 
 		tb.MouseButton1Click:Connect(function()
+			if deps.SoundController then deps.SoundController.Play("UIClick") end
 			currentTab = slotName
-			local list = (WeaponsData.BySlot :: any)[slotName]
-			if list and list[1] then
-				selectedWeaponId = list[1]
+			if slotName ~= "Skins" then
+				local list = (WeaponsData.BySlot :: any)[slotName]
+				if list and list[1] then
+					selectedWeaponId = list[1]
+				end
 			end
 			rebuildWeaponGrid()
 			refreshDetailPane()
@@ -408,8 +537,37 @@ local function buildShopUI(parent: ScreenGui)
 	actionBtn.Parent = detailPane
 
 	actionBtn.MouseButton1Click:Connect(function()
+		if not playerProfile then return end
+		if currentTab == "Skins" then
+			local skin = SkinsData.Get(selectedSkinId)
+			if not skin then return end
+			local owned = playerProfile.UnlockedSkins and playerProfile.UnlockedSkins[skin.Id] == true
+			if owned then
+				playerProfile.EquippedSkin = skin.Id
+				Remotes.GetEvent("EquipSkin"):FireServer(skin.Id)
+				deps.WeaponController.SetSkin(skin.Id)
+				if deps.SoundController then deps.SoundController.Play("UIClick") end
+				rebuildWeaponGrid()
+				refreshDetailPane()
+			else
+				local res = Remotes.GetFunction("BuySkin"):InvokeServer(skin.Id)
+				if type(res) == "table" then
+					if res.data then
+						MenuController.SyncPlayerData(res.data)
+					end
+					if deps.SoundController then
+						deps.SoundController.Play(if res.success then "UIBuy" else "UIClick")
+					end
+					if res.message then
+						MenuController.ShowAnnouncement(res.message, if res.success then Config.Colors.Success else Config.Colors.TeamB)
+					end
+				end
+			end
+			return
+		end
+
 		local spec = WeaponsData.Get(selectedWeaponId)
-		if not spec or not playerProfile then return end
+		if not spec then return end
 		local owned = playerProfile.UnlockedWeapons and playerProfile.UnlockedWeapons[spec.Id] == true
 
 		if owned then
@@ -423,6 +581,7 @@ local function buildShopUI(parent: ScreenGui)
 			playerProfile.Loadout = newLoadout
 			Remotes.GetEvent("SelectLoadout"):FireServer(newLoadout)
 			deps.WeaponController.SetLoadout(newLoadout)
+			if deps.SoundController then deps.SoundController.Play("UIClick") end
 			rebuildWeaponGrid()
 			refreshDetailPane()
 		else
@@ -430,6 +589,9 @@ local function buildShopUI(parent: ScreenGui)
 			if type(res) == "table" then
 				if res.data then
 					MenuController.SyncPlayerData(res.data)
+				end
+				if deps.SoundController then
+					deps.SoundController.Play(if res.success then "UIBuy" else "UIClick")
 				end
 				if res.message then
 					MenuController.ShowAnnouncement(res.message, if res.success then Config.Colors.Success else Config.Colors.TeamB)
@@ -729,6 +891,9 @@ function MenuController.SyncPlayerData(profile: any)
 		shopKeysLabel.Text = "🗝️ " .. tostring(profile.Keys or 0) .. " Keys"
 	end
 	deps.HUDController.UpdateProfileBar(profile)
+	if profile and profile.EquippedSkin then
+		deps.WeaponController.SetSkin(profile.EquippedSkin)
+	end
 	if profile and profile.Loadout then
 		deps.WeaponController.SetLoadout(profile.Loadout)
 	end
@@ -791,6 +956,7 @@ function MenuController.HandleMatchState(state: string, payload: any)
 		mapVoteFrame.Visible = false
 		MenuController.SetShopOpen(false, false)
 		deps.WeaponController.ResetAllAmmo()
+		if deps.SoundController then deps.SoundController.Play("RoundStart") end
 
 		roundBannerTitle.Text = "ROUND " .. tostring((payload and payload.Round) or 1)
 		roundBannerTitle.TextColor3 = Config.Colors.Gold
@@ -807,9 +973,11 @@ function MenuController.HandleMatchState(state: string, payload: any)
 		elseif winner == myTeam then
 			roundBannerTitle.Text = "ROUND WON"
 			roundBannerTitle.TextColor3 = Config.Colors.TeamA
+			if deps.SoundController then deps.SoundController.Play("RoundWin") end
 		else
 			roundBannerTitle.Text = "ROUND LOST"
 			roundBannerTitle.TextColor3 = Config.Colors.TeamB
+			if deps.SoundController then deps.SoundController.Play("RoundLose") end
 		end
 		roundBannerSub.Text = string.format("目前比數  %d  -  %d  (先贏 5 回合獲勝)", payload.ScoreA or 0, payload.ScoreB or 0)
 		roundBanner.Visible = true
@@ -820,6 +988,9 @@ function MenuController.HandleMatchState(state: string, payload: any)
 		summaryFrame.Visible = true
 
 		local won = payload and payload.Won == true
+		if deps.SoundController then
+			deps.SoundController.Play(if won then "RoundWin" else "RoundLose")
+		end
 		summaryTitle.Text = if won then "🏆 VICTORY" else "DEFEAT"
 		summaryTitle.TextColor3 = if won then Config.Colors.TeamA else Config.Colors.TeamB
 		summaryScore.Text = string.format("%d   -   %d", payload.ScoreA or 0, payload.ScoreB or 0)
@@ -873,15 +1044,40 @@ function MenuController.Init(menuDeps: MenuDeps)
 
 	deps.HUDController.SetOpenShopCallback(function()
 		if currentMatchState == "LOBBY" then
+			if not isShopOpen and currentTab == "Skins" then
+				currentTab = "Primary"
+			end
 			MenuController.SetShopOpen(not isShopOpen, false)
 		end
 	end)
 
-	-- Toggle Shop with B key (only in Lobby)
+	deps.HUDController.SetOpenSkinsCallback(function()
+		if currentMatchState == "LOBBY" then
+			if isShopOpen and currentTab == "Skins" then
+				MenuController.SetShopOpen(false, false)
+			else
+				currentTab = "Skins"
+				MenuController.SetShopOpen(true, false)
+			end
+		end
+	end)
+
+	-- Toggle Armory with B key, Skins with K key (only in Lobby)
 	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
 		if gameProcessed then return end
-		if input.KeyCode == Enum.KeyCode.B and currentMatchState == "LOBBY" and not isMapVoteOpen and not isSummaryOpen and not isPreRoundSelect then
-			MenuController.SetShopOpen(not isShopOpen, false)
+		if currentMatchState == "LOBBY" and not isMapVoteOpen and not isSummaryOpen and not isPreRoundSelect then
+			if input.KeyCode == Enum.KeyCode.B then
+				if deps.SoundController then deps.SoundController.Play("UIClick") end
+				MenuController.SetShopOpen(not isShopOpen, false)
+			elseif input.KeyCode == Enum.KeyCode.K then
+				if deps.SoundController then deps.SoundController.Play("UIClick") end
+				if isShopOpen and currentTab == "Skins" then
+					MenuController.SetShopOpen(false, false)
+				else
+					currentTab = "Skins"
+					MenuController.SetShopOpen(true, false)
+				end
+			end
 		end
 	end)
 

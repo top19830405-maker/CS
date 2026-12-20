@@ -9,12 +9,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local WeaponsData = require(Shared:WaitForChild("WeaponsData"))
+local SkinsData = require(Shared:WaitForChild("SkinsData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local HUDController = {}
 
 local localPlayer = Players.LocalPlayer
 local screenGui: ScreenGui
+local soundCtrl: any = nil
 
 -- Dynamic Crosshair refs
 local crosshairContainer: Frame
@@ -22,11 +24,14 @@ local chTop: Frame, chBottom: Frame, chLeft: Frame, chRight: Frame
 local sniperScopeFrame: Frame
 local hitmarkerFrame: Frame
 local hmLines: { Frame } = {}
+local killPopupLabel: TextLabel
 
 -- Top Scoreboard refs
 local scoreboardFrame: Frame
 local scoreALabel: TextLabel, scoreBLabel: TextLabel, timerLabel: TextLabel, phaseLabel: TextLabel
 local dotsAContainer: Frame, dotsBContainer: Frame
+local pipsA: { Frame } = {}
+local pipsB: { Frame } = {}
 local lobbyTopBar: Frame
 local keysTopLabel: TextLabel, levelTopLabel: TextLabel, streakTopLabel: TextLabel
 
@@ -44,11 +49,12 @@ local reloadBarBg: Frame, reloadBarFill: Frame
 local abilityLabel: TextLabel, abilityBarFill: Frame
 
 -- Bottom Hotbar 1-4
-local hotbarSlots: { { Frame: Frame, NameLbl: TextLabel, Stroke: UIStroke } } = {}
+local hotbarSlots: { { Frame: Frame, NameLbl: TextLabel, Stroke: UIStroke, AccentBar: Frame } } = {}
 
 -- Overlays
 local flashOverlay: Frame
 local paintContainer: Frame
+local damageVignette: Frame
 
 -- Runtime HUD values
 local currentSpreadGap = 8
@@ -58,8 +64,10 @@ local showTimer = false
 local trailHP = Config.MaxHealth
 local lastHP = Config.MaxHealth
 local openShopCallback: (() -> ())? = nil
+local openSkinsCallback: (() -> ())? = nil
 local hitmarkerToken = 0
 local flashToken = 0
+local killPopupToken = 0
 local activeFlashTween: Tween? = nil
 
 local function makeCorner(parent: Instance, radius: number)
@@ -74,6 +82,17 @@ local function makeStroke(parent: Instance, color: Color3, thickness: number): U
 	s.Thickness = thickness
 	s.Parent = parent
 	return s
+end
+
+local function makeGradient(parent: Instance, c0: Color3, c1: Color3, rotation: number?)
+	local g = Instance.new("UIGradient")
+	g.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, c0),
+		ColorSequenceKeypoint.new(1, c1),
+	})
+	g.Rotation = rotation or 90
+	g.Parent = parent
+	return g
 end
 
 local function buildCrosshair(parent: ScreenGui)
@@ -189,125 +208,181 @@ local function buildCrosshair(parent: ScreenGui)
 end
 
 local function buildTopBars(parent: ScreenGui)
-	-- Lobby Top Bar (Keys, Level, Streak, Shop Button)
+	-- RIVALS Glossy Lobby Top Bar (Keys, Level, WinStreak, WEAPONS [B], SKINS [K])
 	lobbyTopBar = Instance.new("Frame")
 	lobbyTopBar.Name = "LobbyTopBar"
-	lobbyTopBar.Size = UDim2.fromOffset(500, 44)
+	lobbyTopBar.Size = UDim2.fromOffset(580, 50)
 	lobbyTopBar.Position = UDim2.new(0.5, 0, 0, 14)
 	lobbyTopBar.AnchorPoint = Vector2.new(0.5, 0)
-	lobbyTopBar.BackgroundColor3 = Config.Colors.BgDark
-	lobbyTopBar.BackgroundTransparency = 0.15
+	lobbyTopBar.BackgroundColor3 = Color3.fromRGB(20, 25, 38)
+	lobbyTopBar.BackgroundTransparency = 0.08
 	lobbyTopBar.BorderSizePixel = 0
-	makeCorner(lobbyTopBar, 10)
-	makeStroke(lobbyTopBar, Config.Colors.TeamA, 1.5)
+	makeCorner(lobbyTopBar, 14)
+	makeStroke(lobbyTopBar, Config.Colors.TeamA, 1.8)
+	makeGradient(lobbyTopBar, Color3.fromRGB(28, 36, 56), Color3.fromRGB(13, 17, 26), 90)
 	lobbyTopBar.Parent = parent
 
 	keysTopLabel = Instance.new("TextLabel")
-	keysTopLabel.Size = UDim2.new(0.26, 0, 1, 0)
-	keysTopLabel.Position = UDim2.fromScale(0.02, 0)
-	keysTopLabel.BackgroundTransparency = 1
+	keysTopLabel.Size = UDim2.fromOffset(105, 34)
+	keysTopLabel.Position = UDim2.fromOffset(12, 8)
+	keysTopLabel.BackgroundColor3 = Color3.fromRGB(35, 30, 18)
+	keysTopLabel.BackgroundTransparency = 0.2
 	keysTopLabel.Font = Enum.Font.GothamBlack
 	keysTopLabel.Text = "🗝️ 30"
 	keysTopLabel.TextColor3 = Config.Colors.Gold
-	keysTopLabel.TextSize = 18
+	keysTopLabel.TextSize = 17
+	makeCorner(keysTopLabel, 9)
+	makeStroke(keysTopLabel, Config.Colors.Gold, 1.2)
 	keysTopLabel.Parent = lobbyTopBar
 
 	levelTopLabel = Instance.new("TextLabel")
-	levelTopLabel.Size = UDim2.new(0.24, 0, 1, 0)
-	levelTopLabel.Position = UDim2.fromScale(0.28, 0)
-	levelTopLabel.BackgroundTransparency = 1
-	levelTopLabel.Font = Enum.Font.GothamBold
-	levelTopLabel.Text = "LV. 1"
+	levelTopLabel.Size = UDim2.fromOffset(92, 34)
+	levelTopLabel.Position = UDim2.fromOffset(125, 8)
+	levelTopLabel.BackgroundColor3 = Color3.fromRGB(24, 34, 52)
+	levelTopLabel.BackgroundTransparency = 0.2
+	levelTopLabel.Font = Enum.Font.GothamBlack
+	levelTopLabel.Text = "⭐ LV. 1"
 	levelTopLabel.TextColor3 = Config.Colors.TextPrimary
-	levelTopLabel.TextSize = 16
+	levelTopLabel.TextSize = 15
+	makeCorner(levelTopLabel, 9)
+	makeStroke(levelTopLabel, Color3.fromRGB(85, 110, 150), 1.2)
 	levelTopLabel.Parent = lobbyTopBar
 
 	streakTopLabel = Instance.new("TextLabel")
-	streakTopLabel.Size = UDim2.new(0.22, 0, 1, 0)
-	streakTopLabel.Position = UDim2.fromScale(0.52, 0)
-	streakTopLabel.BackgroundTransparency = 1
-	streakTopLabel.Font = Enum.Font.GothamBold
+	streakTopLabel.Size = UDim2.fromOffset(82, 34)
+	streakTopLabel.Position = UDim2.fromOffset(225, 8)
+	streakTopLabel.BackgroundColor3 = Color3.fromRGB(45, 20, 26)
+	streakTopLabel.BackgroundTransparency = 0.2
+	streakTopLabel.Font = Enum.Font.GothamBlack
 	streakTopLabel.Text = "🔥 0"
 	streakTopLabel.TextColor3 = Config.Colors.TeamB
 	streakTopLabel.TextSize = 16
+	makeCorner(streakTopLabel, 9)
+	makeStroke(streakTopLabel, Config.Colors.TeamB, 1.2)
 	streakTopLabel.Parent = lobbyTopBar
 
 	local shopBtn = Instance.new("TextButton")
-	shopBtn.Size = UDim2.new(0.24, -8, 0.76, 0)
-	shopBtn.Position = UDim2.new(0.76, 2, 0.12, 0)
+	shopBtn.Size = UDim2.fromOffset(128, 36)
+	shopBtn.Position = UDim2.fromOffset(318, 7)
 	shopBtn.BackgroundColor3 = Config.Colors.TeamA
 	shopBtn.Font = Enum.Font.GothamBlack
 	shopBtn.Text = "WEAPONS [B]"
 	shopBtn.TextColor3 = Config.Colors.BgDark
 	shopBtn.TextSize = 13
 	shopBtn.BorderSizePixel = 0
-	makeCorner(shopBtn, 7)
+	makeCorner(shopBtn, 9)
+	makeGradient(shopBtn, Color3.fromRGB(60, 245, 255), Color3.fromRGB(0, 175, 235), 90)
 	shopBtn.Parent = lobbyTopBar
 	shopBtn.MouseButton1Click:Connect(function()
+		if soundCtrl then soundCtrl.Play("UIClick") end
 		if openShopCallback then openShopCallback() end
 	end)
 
-	-- Match FT5 Scoreboard
+	local skinsBtn = Instance.new("TextButton")
+	skinsBtn.Size = UDim2.fromOffset(116, 36)
+	skinsBtn.Position = UDim2.fromOffset(454, 7)
+	skinsBtn.BackgroundColor3 = Color3.fromRGB(185, 85, 255)
+	skinsBtn.Font = Enum.Font.GothamBlack
+	skinsBtn.Text = "✨ SKINS [K]"
+	skinsBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	skinsBtn.TextSize = 13
+	skinsBtn.BorderSizePixel = 0
+	makeCorner(skinsBtn, 9)
+	makeStroke(skinsBtn, Color3.fromRGB(235, 165, 255), 1.3)
+	makeGradient(skinsBtn, Color3.fromRGB(205, 95, 255), Color3.fromRGB(125, 45, 220), 90)
+	skinsBtn.Parent = lobbyTopBar
+	skinsBtn.MouseButton1Click:Connect(function()
+		if soundCtrl then soundCtrl.Play("UIClick") end
+		if openSkinsCallback then openSkinsCallback() elseif openShopCallback then openShopCallback() end
+	end)
+
+	-- Match FT5 Esports Scoreboard
 	scoreboardFrame = Instance.new("Frame")
 	scoreboardFrame.Name = "Scoreboard"
-	scoreboardFrame.Size = UDim2.fromOffset(360, 68)
+	scoreboardFrame.Size = UDim2.fromOffset(430, 80)
 	scoreboardFrame.Position = UDim2.new(0.5, 0, 0, 12)
 	scoreboardFrame.AnchorPoint = Vector2.new(0.5, 0)
 	scoreboardFrame.BackgroundColor3 = Config.Colors.BgDark
-	scoreboardFrame.BackgroundTransparency = 0.15
+	scoreboardFrame.BackgroundTransparency = 0.08
 	scoreboardFrame.BorderSizePixel = 0
 	scoreboardFrame.Visible = false
-	makeCorner(scoreboardFrame, 10)
-	makeStroke(scoreboardFrame, Color3.fromRGB(70, 82, 106), 1.5)
+	makeCorner(scoreboardFrame, 14)
+	makeStroke(scoreboardFrame, Color3.fromRGB(85, 102, 138), 1.8)
+	makeGradient(scoreboardFrame, Color3.fromRGB(26, 32, 48), Color3.fromRGB(12, 15, 24), 90)
 	scoreboardFrame.Parent = parent
 
 	scoreALabel = Instance.new("TextLabel")
-	scoreALabel.Size = UDim2.fromOffset(72, 42)
-	scoreALabel.Position = UDim2.fromOffset(10, 4)
+	scoreALabel.Size = UDim2.fromOffset(76, 46)
+	scoreALabel.Position = UDim2.fromOffset(10, 6)
 	scoreALabel.BackgroundColor3 = Config.Colors.TeamA
-	scoreALabel.BackgroundTransparency = 0.82
+	scoreALabel.BackgroundTransparency = 0.78
 	scoreALabel.Font = Enum.Font.GothamBlack
 	scoreALabel.Text = "0"
 	scoreALabel.TextColor3 = Config.Colors.TeamA
-	scoreALabel.TextSize = 28
-	makeCorner(scoreALabel, 8)
+	scoreALabel.TextSize = 30
+	makeCorner(scoreALabel, 10)
+	makeStroke(scoreALabel, Config.Colors.TeamA, 1.5)
 	scoreALabel.Parent = scoreboardFrame
 
 	scoreBLabel = Instance.new("TextLabel")
-	scoreBLabel.Size = UDim2.fromOffset(72, 42)
-	scoreBLabel.Position = UDim2.new(1, -82, 0, 4)
+	scoreBLabel.Size = UDim2.fromOffset(76, 46)
+	scoreBLabel.Position = UDim2.new(1, -86, 0, 6)
 	scoreBLabel.BackgroundColor3 = Config.Colors.TeamB
-	scoreBLabel.BackgroundTransparency = 0.82
+	scoreBLabel.BackgroundTransparency = 0.78
 	scoreBLabel.Font = Enum.Font.GothamBlack
 	scoreBLabel.Text = "0"
 	scoreBLabel.TextColor3 = Config.Colors.TeamB
-	scoreBLabel.TextSize = 28
-	makeCorner(scoreBLabel, 8)
+	scoreBLabel.TextSize = 30
+	makeCorner(scoreBLabel, 10)
+	makeStroke(scoreBLabel, Config.Colors.TeamB, 1.5)
 	scoreBLabel.Parent = scoreboardFrame
 
+	-- 5-pip FT5 Round Indicators
+	table.clear(pipsA)
+	table.clear(pipsB)
+	for i = 1, Config.RoundsToWin do
+		local pa = Instance.new("Frame")
+		pa.Size = UDim2.fromOffset(12, 6)
+		pa.Position = UDim2.fromOffset(10 + (i - 1) * 16, 58)
+		pa.BackgroundColor3 = Color3.fromRGB(45, 54, 72)
+		pa.BorderSizePixel = 0
+		makeCorner(pa, 3)
+		pa.Parent = scoreboardFrame
+		table.insert(pipsA, pa)
+
+		local pb = Instance.new("Frame")
+		pb.Size = UDim2.fromOffset(12, 6)
+		pb.Position = UDim2.new(1, -22 - (i - 1) * 16, 0, 58)
+		pb.BackgroundColor3 = Color3.fromRGB(45, 54, 72)
+		pb.BorderSizePixel = 0
+		makeCorner(pb, 3)
+		pb.Parent = scoreboardFrame
+		table.insert(pipsB, pb)
+	end
+
 	timerLabel = Instance.new("TextLabel")
-	timerLabel.Size = UDim2.new(1, -172, 0, 28)
-	timerLabel.Position = UDim2.fromOffset(86, 4)
+	timerLabel.Size = UDim2.new(1, -184, 0, 30)
+	timerLabel.Position = UDim2.fromOffset(92, 6)
 	timerLabel.BackgroundTransparency = 1
 	timerLabel.Font = Enum.Font.GothamBlack
 	timerLabel.Text = "1:30"
 	timerLabel.TextColor3 = Config.Colors.TextPrimary
-	timerLabel.TextSize = 22
+	timerLabel.TextSize = 24
 	timerLabel.Parent = scoreboardFrame
 
 	phaseLabel = Instance.new("TextLabel")
-	phaseLabel.Size = UDim2.new(1, -172, 0, 18)
-	phaseLabel.Position = UDim2.fromOffset(86, 30)
+	phaseLabel.Size = UDim2.new(1, -184, 0, 18)
+	phaseLabel.Position = UDim2.fromOffset(92, 36)
 	phaseLabel.BackgroundTransparency = 1
 	phaseLabel.Font = Enum.Font.GothamBold
 	phaseLabel.Text = "ROUND 1 • FT5"
-	phaseLabel.TextColor3 = Config.Colors.TextMuted
+	phaseLabel.TextColor3 = Config.Colors.Gold
 	phaseLabel.TextSize = 12
 	phaseLabel.Parent = scoreboardFrame
 
 	dotsAContainer = Instance.new("Frame")
-	dotsAContainer.Size = UDim2.fromOffset(120, 14)
-	dotsAContainer.Position = UDim2.fromOffset(12, 50)
+	dotsAContainer.Size = UDim2.fromOffset(96, 12)
+	dotsAContainer.Position = UDim2.fromOffset(94, 58)
 	dotsAContainer.BackgroundTransparency = 1
 	dotsAContainer.Parent = scoreboardFrame
 	local layoutA = Instance.new("UIListLayout")
@@ -316,8 +391,8 @@ local function buildTopBars(parent: ScreenGui)
 	layoutA.Parent = dotsAContainer
 
 	dotsBContainer = Instance.new("Frame")
-	dotsBContainer.Size = UDim2.fromOffset(120, 14)
-	dotsBContainer.Position = UDim2.new(1, -132, 0, 50)
+	dotsBContainer.Size = UDim2.fromOffset(96, 12)
+	dotsBContainer.Position = UDim2.new(1, -190, 0, 58)
 	dotsBContainer.BackgroundTransparency = 1
 	dotsBContainer.Parent = scoreboardFrame
 	local layoutB = Instance.new("UIListLayout")
@@ -492,10 +567,10 @@ local function buildBottomPanels(parent: ScreenGui)
 	abilityLabel.TextSize = 13
 	abilityLabel.Parent = abilityPanel
 
-	-- Bottom Center 1-4 Hotbar
+	-- Bottom Center 1-4 RIVALS Hotbar
 	local hotbar = Instance.new("Frame")
 	hotbar.Name = "Hotbar"
-	hotbar.Size = UDim2.fromOffset(472, 60)
+	hotbar.Size = UDim2.fromOffset(512, 70)
 	hotbar.Position = UDim2.new(0.5, 0, 1, -18)
 	hotbar.AnchorPoint = Vector2.new(0.5, 1)
 	hotbar.BackgroundTransparency = 1
@@ -503,37 +578,58 @@ local function buildBottomPanels(parent: ScreenGui)
 
 	for i = 1, 4 do
 		local slot = Instance.new("Frame")
-		slot.Size = UDim2.fromOffset(110, 52)
-		slot.Position = UDim2.fromOffset((i - 1) * 120, 8)
+		slot.Size = UDim2.fromOffset(118, 60)
+		slot.Position = UDim2.fromOffset((i - 1) * 130, 8)
 		slot.BackgroundColor3 = Config.Colors.BgDark
-		slot.BackgroundTransparency = 0.2
+		slot.BackgroundTransparency = 0.1
 		slot.BorderSizePixel = 0
-		makeCorner(slot, 8)
-		local st = makeStroke(slot, Color3.fromRGB(65, 76, 98), 1.5)
+		makeCorner(slot, 10)
+		makeGradient(slot, Color3.fromRGB(30, 38, 56), Color3.fromRGB(14, 18, 28), 90)
+		local st = makeStroke(slot, Color3.fromRGB(70, 84, 112), 1.6)
 		slot.Parent = hotbar
 
 		local keyBadge = Instance.new("TextLabel")
-		keyBadge.Size = UDim2.fromOffset(20, 18)
-		keyBadge.Position = UDim2.fromOffset(6, 4)
-		keyBadge.BackgroundTransparency = 1
+		keyBadge.Size = UDim2.fromOffset(22, 20)
+		keyBadge.Position = UDim2.fromOffset(6, 5)
+		keyBadge.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
+		keyBadge.BackgroundTransparency = 0.2
 		keyBadge.Font = Enum.Font.GothamBlack
 		keyBadge.Text = tostring(i)
 		keyBadge.TextColor3 = Config.Colors.Gold
 		keyBadge.TextSize = 13
-		keyBadge.TextXAlignment = Enum.TextXAlignment.Left
+		makeCorner(keyBadge, 5)
 		keyBadge.Parent = slot
 
+		local catLbl = Instance.new("TextLabel")
+		catLbl.Size = UDim2.new(1, -34, 0, 16)
+		catLbl.Position = UDim2.fromOffset(32, 6)
+		catLbl.BackgroundTransparency = 1
+		catLbl.Font = Enum.Font.GothamBold
+		catLbl.Text = string.upper(Config.SlotNames[i])
+		catLbl.TextColor3 = Config.Colors.TextMuted
+		catLbl.TextSize = 10
+		catLbl.TextXAlignment = Enum.TextXAlignment.Left
+		catLbl.Parent = slot
+
 		local nameLbl = Instance.new("TextLabel")
-		nameLbl.Size = UDim2.new(1, -12, 0, 26)
-		nameLbl.Position = UDim2.fromOffset(6, 22)
+		nameLbl.Size = UDim2.new(1, -14, 0, 24)
+		nameLbl.Position = UDim2.fromOffset(7, 26)
 		nameLbl.BackgroundTransparency = 1
-		nameLbl.Font = Enum.Font.GothamBold
+		nameLbl.Font = Enum.Font.GothamBlack
 		nameLbl.Text = Config.SlotNames[i]
 		nameLbl.TextColor3 = Config.Colors.TextPrimary
 		nameLbl.TextScaled = true
 		nameLbl.Parent = slot
 
-		hotbarSlots[i] = { Frame = slot, NameLbl = nameLbl, Stroke = st }
+		local accentBar = Instance.new("Frame")
+		accentBar.Size = UDim2.new(1, -14, 0, 4)
+		accentBar.Position = UDim2.new(0, 7, 1, -7)
+		accentBar.BackgroundColor3 = Config.Colors.TeamA
+		accentBar.BorderSizePixel = 0
+		makeCorner(accentBar, 2)
+		accentBar.Parent = slot
+
+		hotbarSlots[i] = { Frame = slot, NameLbl = nameLbl, Stroke = st, AccentBar = accentBar }
 	end
 end
 
@@ -553,10 +649,39 @@ local function buildOverlays(parent: ScreenGui)
 	paintContainer.BackgroundTransparency = 1
 	paintContainer.ZIndex = 18
 	paintContainer.Parent = parent
+
+	damageVignette = Instance.new("Frame")
+	damageVignette.Name = "DamageVignette"
+	damageVignette.Size = UDim2.fromScale(1, 1)
+	damageVignette.BackgroundColor3 = Color3.fromRGB(255, 32, 48)
+	damageVignette.BackgroundTransparency = 1
+	damageVignette.ZIndex = 15
+	damageVignette.Parent = parent
+
+	killPopupLabel = Instance.new("TextLabel")
+	killPopupLabel.Name = "KillPopup"
+	killPopupLabel.Size = UDim2.fromOffset(320, 38)
+	killPopupLabel.Position = UDim2.new(0.5, 0, 0.62, 0)
+	killPopupLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+	killPopupLabel.BackgroundColor3 = Color3.fromRGB(24, 14, 18)
+	killPopupLabel.BackgroundTransparency = 0.2
+	killPopupLabel.Font = Enum.Font.GothamBlack
+	killPopupLabel.Text = "☠ ELIMINATED!"
+	killPopupLabel.TextColor3 = Config.Colors.HitKill
+	killPopupLabel.TextSize = 20
+	killPopupLabel.Visible = false
+	killPopupLabel.ZIndex = 14
+	makeCorner(killPopupLabel, 10)
+	makeStroke(killPopupLabel, Config.Colors.HitKill, 2)
+	killPopupLabel.Parent = parent
 end
 
 function HUDController.SetOpenShopCallback(cb: () -> ())
 	openShopCallback = cb
+end
+
+function HUDController.SetOpenSkinsCallback(cb: () -> ())
+	openSkinsCallback = cb
 end
 
 function HUDController.SetCrosshairSpread(gapPixels: number)
@@ -574,7 +699,10 @@ end
 
 function HUDController.UpdateAmmo(weaponName: string, mag: number, reserve: number, reloadProgress: number?)
 	if weaponNameLabel then weaponNameLabel.Text = string.upper(weaponName) end
-	if ammoMagLabel then ammoMagLabel.Text = tostring(mag) end
+	if ammoMagLabel then
+		ammoMagLabel.Text = tostring(mag)
+		ammoMagLabel.TextColor3 = if mag <= 3 then Config.Colors.TeamB else Config.Colors.TextPrimary
+	end
 	if ammoResLabel then
 		ammoResLabel.Text = if reserve > 0 then ("/ " .. tostring(reserve)) else "∞"
 	end
@@ -596,17 +724,20 @@ function HUDController.UpdateAbility(label: string, readyRatio: number)
 	end
 end
 
-function HUDController.UpdateHotbar(loadout: { Primary: string, Secondary: string, Melee: string, Utility: string }, activeSlot: number)
+function HUDController.UpdateHotbar(loadout: { Primary: string, Secondary: string, Melee: string, Utility: string }, activeSlot: number, skinId: string?)
 	local ids = { loadout.Primary, loadout.Secondary, loadout.Melee, loadout.Utility }
+	local skin = if skinId then SkinsData.Get(skinId) else nil
 	for i = 1, 4 do
 		local slot = hotbarSlots[i]
 		if not slot then continue end
 		local spec = WeaponsData.Get(ids[i])
 		slot.NameLbl.Text = if spec then spec.Name else ids[i]
 		local selected = (i == activeSlot)
-		slot.Frame.Position = UDim2.fromOffset((i - 1) * 120, if selected then 0 else 8)
-		slot.Stroke.Color = if selected then Config.Colors.TeamA else Color3.fromRGB(65, 76, 98)
-		slot.Stroke.Thickness = if selected then 2.5 else 1.5
+		slot.Frame.Position = UDim2.fromOffset((i - 1) * 130, if selected then 0 else 8)
+		local accentCol = if skin and skin.Id ~= "Default" then skin.AccentColor elseif spec then spec.AccentColor else Config.Colors.TeamA
+		slot.AccentBar.BackgroundColor3 = accentCol
+		slot.Stroke.Color = if selected then accentCol else Color3.fromRGB(70, 84, 112)
+		slot.Stroke.Thickness = if selected then 2.6 else 1.5
 	end
 end
 
@@ -627,8 +758,16 @@ function HUDController.UpdateMatchScoreboard(state: string, payload: any)
 		return
 	end
 
-	if scoreALabel then scoreALabel.Text = tostring(payload.ScoreA or 0) end
-	if scoreBLabel then scoreBLabel.Text = tostring(payload.ScoreB or 0) end
+	local sA = payload.ScoreA or 0
+	local sB = payload.ScoreB or 0
+	if scoreALabel then scoreALabel.Text = tostring(sA) end
+	if scoreBLabel then scoreBLabel.Text = tostring(sB) end
+	for i, pip in ipairs(pipsA) do
+		pip.BackgroundColor3 = if i <= sA then Config.Colors.TeamA else Color3.fromRGB(45, 54, 72)
+	end
+	for i, pip in ipairs(pipsB) do
+		pip.BackgroundColor3 = if i <= sB then Config.Colors.TeamB else Color3.fromRGB(45, 54, 72)
+	end
 	if phaseLabel then
 		if state == "MAP_VOTE" then
 			phaseLabel.Text = "MAP VOTE • FT5"
@@ -664,17 +803,21 @@ function HUDController.UpdateMatchScoreboard(state: string, payload: any)
 	rebuildDots(dotsBContainer, payload.TotalB or 1, payload.AliveB or 0, Config.Colors.TeamB)
 end
 
-function HUDController.ShowHitmarker(damage: number, isHeadshot: boolean, isKill: boolean, hitPos: Vector3)
+function HUDController.ShowHitmarker(damage: number, isHeadshot: boolean, isKill: boolean, hitPos: Vector3, victimName: string?)
 	if not hitmarkerFrame then return end
 
 	local col = Config.Colors.HitNormal
 	local scale = 1.0
 	if isKill then
 		col = Config.Colors.HitKill
-		scale = 1.5
+		scale = 1.55
+		if soundCtrl then soundCtrl.Play("HitKill") end
 	elseif isHeadshot then
 		col = Config.Colors.HitCrit
-		scale = 1.3
+		scale = 1.35
+		if soundCtrl then soundCtrl.Play("HitHeadshot") end
+	else
+		if soundCtrl then soundCtrl.Play("HitNormal") end
 	end
 
 	hitmarkerToken += 1
@@ -690,6 +833,23 @@ function HUDController.ShowHitmarker(damage: number, isHeadshot: boolean, isKill
 			hitmarkerFrame.Visible = false
 		end
 	end)
+
+	-- RIVALS-style Elimination Banner Popup
+	if isKill and killPopupLabel then
+		killPopupToken += 1
+		local kToken = killPopupToken
+		killPopupLabel.Text = if victimName and victimName ~= ""
+			then ("☠ ELIMINATED " .. string.upper(victimName))
+			else "☠ ELIMINATED!"
+		killPopupLabel.Visible = true
+		killPopupLabel.BackgroundTransparency = 0.15
+		killPopupLabel.TextTransparency = 0
+		task.delay(1.35, function()
+			if killPopupLabel and killPopupToken == kToken then
+				killPopupLabel.Visible = false
+			end
+		end)
+	end
 
 	-- Floating Damage Number projected to screen
 	local cam = workspace.CurrentCamera
@@ -827,7 +987,8 @@ function HUDController.TriggerStatusEffect(effectType: string, duration: number)
 	end
 end
 
-function HUDController.Init()
+function HUDController.Init(soundController: any?)
+	soundCtrl = soundController
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
 	screenGui = Instance.new("ScreenGui")
 	screenGui.Name = "RIVALS_HUD"
@@ -842,15 +1003,15 @@ function HUDController.Init()
 	buildOverlays(screenGui)
 
 	-- Wire server events
-	Remotes.GetEvent("HitConfirm").OnClientEvent:Connect(function(dmg, isHead, isKill, hitPos)
-		HUDController.ShowHitmarker(dmg, isHead, isKill, hitPos)
+	Remotes.GetEvent("HitConfirm").OnClientEvent:Connect(function(dmg, isHead, isKill, hitPos, victimName)
+		HUDController.ShowHitmarker(dmg, isHead, isKill, hitPos, victimName)
 	end)
 
 	Remotes.GetEvent("KillFeedEvent").OnClientEvent:Connect(function(killerName, victimName, weaponName, isHeadshot)
 		HUDController.AddKillFeedEntry(killerName, victimName, weaponName, isHeadshot)
 	end)
 
-	-- Per-frame HUD updates (Crosshair spread, HP trail, Match Timer)
+	-- Per-frame HUD updates (Crosshair spread, HP trail, Damage Vignette, Match Timer)
 	RunService.RenderStepped:Connect(function(dt: number)
 		-- Crosshair smooth expansion
 		currentSpreadGap += (targetSpreadGap - currentSpreadGap) * math.min(1, dt * 18)
@@ -860,7 +1021,7 @@ function HUDController.Init()
 		chLeft.Position = UDim2.new(0.5, -(g + 5), 0.5, 0)
 		chRight.Position = UDim2.new(0.5, g + 5, 0.5, 0)
 
-		-- Dual-layer Health Bar
+		-- Dual-layer Health Bar + Damage Vignette Flash
 		local char = localPlayer.Character
 		local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
 		if hum then
@@ -875,10 +1036,17 @@ function HUDController.Init()
 
 			if hp < lastHP then
 				trailHP = math.max(trailHP, lastHP)
+				if damageVignette then
+					damageVignette.BackgroundTransparency = 0.72
+				end
 			end
 			lastHP = hp
 			trailHP = math.max(hp, trailHP - 45 * dt)
 			hpTrail.Size = UDim2.fromScale(math.clamp(trailHP / maxHp, 0, 1), 1)
+		end
+
+		if damageVignette and damageVignette.BackgroundTransparency < 1 then
+			damageVignette.BackgroundTransparency = math.min(1, damageVignette.BackgroundTransparency + dt * 1.8)
 		end
 
 		-- Match countdown timer

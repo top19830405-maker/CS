@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local ClientFolder = script.Parent
+local SoundController = require(ClientFolder:WaitForChild("SoundController"))
 local MovementController = require(ClientFolder:WaitForChild("MovementController"))
 local HUDController = require(ClientFolder:WaitForChild("HUDController"))
 local WeaponController = require(ClientFolder:WaitForChild("WeaponController"))
@@ -36,16 +37,19 @@ UserInputService.MouseIconEnabled = false
 task.spawn(setupCameraForCharacter, localPlayer.Character)
 
 -- Initialize all client controllers in dependency order
-MovementController.Init()
-HUDController.Init()
+SoundController.Init()
+MovementController.Init(SoundController)
+HUDController.Init(SoundController)
 WeaponController.Init({
 	MovementController = MovementController,
 	HUDController = HUDController,
+	SoundController = SoundController,
 })
 MenuController.Init({
 	MovementController = MovementController,
 	WeaponController = WeaponController,
 	HUDController = HUDController,
+	SoundController = SoundController,
 })
 
 -- Sync Player Data & Match State events

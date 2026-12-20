@@ -18,6 +18,7 @@ local EVENT_NAMES = {
 	"SelectLoadout",
 	"LockLoadout",
 	"SetChainsawState",
+	"EquipSkin",
 
 	-- Server -> Client
 	"SyncPlayerData",
@@ -32,6 +33,7 @@ local EVENT_NAMES = {
 
 local FUNCTION_NAMES = {
 	"BuyWeapon",
+	"BuySkin",
 	"RequestData",
 }
 

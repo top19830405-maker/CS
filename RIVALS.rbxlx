@@ -528,6 +528,7 @@ local EVENT_NAMES = {
 	"SelectLoadout",
 	"LockLoadout",
 	"SetChainsawState",
+	"EquipSkin",
 
 	-- Server -> Client
 	"SyncPlayerData",
@@ -542,6 +543,7 @@ local EVENT_NAMES = {
 
 local FUNCTION_NAMES = {
 	"BuyWeapon",
+	"BuySkin",
 	"RequestData",
 }
 
@@ -628,6 +630,325 @@ return Remotes
         </Properties>
       </Item>
       <Item class="ModuleScript" referent="6">
+        <Properties>
+          <string name="Name">SkinsData</string>
+          <string name="Source"><![CDATA[--!strict
+-- RIVALS Weapon Wraps / Skins catalog (12 stylized skins with rarities, materials, and visual accents)
+
+export type SkinSpec = {
+	Id: string,
+	Name: string,
+	Rarity: string, -- "Common" | "Rare" | "Epic" | "Legendary" | "Mythic"
+	Cost: number,
+	Description: string,
+	PrimaryColor: Color3,
+	SecondaryColor: Color3,
+	AccentColor: Color3,
+	Material: Enum.Material,
+	AccentMaterial: Enum.Material,
+	Reflectance: number,
+	AnimatedPulse: boolean?,
+	PulseColor: Color3?,
+}
+
+local SkinsData = {}
+
+SkinsData.RarityColors = {
+	Common = Color3.fromRGB(160, 174, 192),
+	Rare = Color3.fromRGB(0, 195, 255),
+	Epic = Color3.fromRGB(175, 82, 255),
+	Legendary = Color3.fromRGB(255, 196, 36),
+	Mythic = Color3.fromRGB(255, 64, 129),
+}
+
+SkinsData.Skins = {
+	Default = {
+		Id = "Default",
+		Name = "Tactical Matte",
+		Rarity = "Common",
+		Cost = 0,
+		Description = "經典霧黑戰術塗裝，保留每把武器原始霓虹點綴。",
+		PrimaryColor = Color3.fromRGB(42, 46, 56),
+		SecondaryColor = Color3.fromRGB(26, 29, 36),
+		AccentColor = Color3.fromRGB(0, 229, 255),
+		Material = Enum.Material.SmoothPlastic,
+		AccentMaterial = Enum.Material.Neon,
+		Reflectance = 0.05,
+	},
+	CyberCyan = {
+		Id = "CyberCyan",
+		Name = "Cyber Pulse",
+		Rarity = "Rare",
+		Cost = 0,
+		Description = "免費贈送！深藍碳纖機身搭配高亮度賽博霓虹青光條。",
+		PrimaryColor = Color3.fromRGB(20, 32, 48),
+		SecondaryColor = Color3.fromRGB(12, 18, 28),
+		AccentColor = Color3.fromRGB(0, 245, 255),
+		Material = Enum.Material.Metal,
+		AccentMaterial = Enum.Material.Neon,
+		Reflectance = 0.18,
+		AnimatedPulse = true,
+		PulseColor = Color3.fromRGB(80, 255, 255),
+	},
+	CrimsonFury = {
+		Id = "CrimsonFury",
+		Name = "Crimson Fury",
+		Rarity = "Rare",
+		Cost = 10,
+		Description = "暗紅戰鬥裝甲與熾熱猩紅能量紋路。",
+		PrimaryColor = Color3.fromRGB(145, 22, 34),
+		SecondaryColor = Color3.fromRGB(32, 16, 20),
+		AccentColor = Color3.fromRGB(255, 60, 75),
+		Material = Enum.Material.Metal,
+		AccentMaterial = Enum.Material.Neon,
+		Reflectance = 0.15,
+	},
+	EmeraldNeon = {
+		Id = "EmeraldNeon",
+		Name = "Emerald Surge",
+		Rarity = "Rare",
+		Cost = 15,
+		Description = "翡翠電漿塗裝，擊殺氣場滿點。",
+		PrimaryColor = Color3.fromRGB(18, 90, 58),
+		SecondaryColor = Color3.fromRGB(14, 28, 24),
+		AccentColor = Color3.fromRGB(46, 255, 145),
+		Material = Enum.Material.SmoothPlastic,
+		AccentMaterial = Enum.Material.Neon,
+		Reflectance = 0.12,
+	},
+	ArcticFrost = {
+		Id = "ArcticFrost",
+		Name = "Arctic Frost",
+		Rarity = "Rare",
+		Cost = 15,
+		Description = "極地冰晶鏡面質感與霜藍寒光。",
+		PrimaryColor = Color3.fromRGB(185, 232, 255),
+		SecondaryColor = Color3.fromRGB(70, 125, 165),
+		AccentColor = Color3.fromRGB(125, 245, 255),
+		Material = Enum.Material.Glass,
+		AccentMaterial = Enum.Material.Neon,
+		Reflectance = 0.35,
+	},
+	AmethystVoid = {
+		Id = "AmethystVoid",
+		Name = "Amethyst Void",
+		Rarity = "Epic",
+		Cost = 20,
+		Description = "虛空紫晶金屬與深淵脈動光線。",
+		PrimaryColor = Color3.fromRGB(68, 28, 120),
+		SecondaryColor = Color3.fromRGB(22, 14, 38),
+		AccentColor = Color3.fromRGB(205, 110, 255),
+		Material = Enum.Material.Metal,
+		AccentMaterial = Enum.Material.Neon,
+		Reflectance = 0.25,
+		AnimatedPulse = true,
+		PulseColor = Color3.fromRGB(240, 165, 255),
+	},
+	SakuraBlossom = {
+		Id = "SakuraBlossom",
+		Name = "Sakura Neo",
+		Rarity = "Epic",
+		Cost = 20,
+		Description = "珍珠白搭配霓虹櫻花粉，RIVALS 高人氣質感系皮膚。",
+		PrimaryColor = Color3.fromRGB(245, 238, 244),
+		SecondaryColor = Color3.fromRGB(235, 140, 185),
+		AccentColor = Color3.fromRGB(255, 105, 180),
+		Material = Enum.Material.SmoothPlastic,
+		AccentMaterial = Enum.Material.Neon,
+		Reflectance = 0.12,
+	},
+	GoldPlated = {
+		Id = "GoldPlated",
+		Name = "24K Gold Plated",
+		Rarity = "Legendary",
+		Cost = 25,
+		Description = "高反光 24K 純金尊爵鍍層，競技場焦點。",
+		PrimaryColor = Color3.fromRGB(245, 192, 48),
+		SecondaryColor = Color3.fromRGB(48, 36, 16),
+		AccentColor = Color3.fromRGB(255, 238, 130),
+		Material = Enum.Material.Metal,
+		AccentMaterial = Enum.Material.Neon,
+		Reflectance = 0.55,
+	},
+	ObsidianMagma = {
+		Id = "ObsidianMagma",
+		Name = "Obsidian Magma",
+		Rarity = "Legendary",
+		Cost = 35,
+		Description = "黑曜石鍛造機身搭配炙熱呼吸岩漿裂紋。",
+		PrimaryColor = Color3.fromRGB(24, 22, 26),
+		SecondaryColor = Color3.fromRGB(58, 20, 12),
+		AccentColor = Color3.fromRGB(255, 102, 24),
+		Material = Enum.Material.DiamondPlate,
+		AccentMaterial = Enum.Material.Neon,
+		Reflectance = 0.15,
+		AnimatedPulse = true,
+		PulseColor = Color3.fromRGB(255, 195, 45),
+	},
+	DiamondChrome = {
+		Id = "DiamondChrome",
+		Name = "Diamond Chrome",
+		Rarity = "Legendary",
+		Cost = 40,
+		Description = "超高反光鑽石鍍鉻，閃耀冰藍炫光。",
+		PrimaryColor = Color3.fromRGB(130, 235, 255),
+		SecondaryColor = Color3.fromRGB(220, 248, 255),
+		AccentColor = Color3.fromRGB(255, 255, 255),
+		Material = Enum.Material.Glass,
+		AccentMaterial = Enum.Material.Neon,
+		Reflectance = 0.65,
+	},
+	HyperGalaxy = {
+		Id = "HyperGalaxy",
+		Name = "Hyper Galaxy",
+		Rarity = "Mythic",
+		Cost = 50,
+		Description = "神話級星際能量塗裝，雙色極光動態脈動。",
+		PrimaryColor = Color3.fromRGB(28, 18, 68),
+		SecondaryColor = Color3.fromRGB(16, 48, 92),
+		AccentColor = Color3.fromRGB(0, 240, 255),
+		Material = Enum.Material.ForceField,
+		AccentMaterial = Enum.Material.Neon,
+		Reflectance = 0.35,
+		AnimatedPulse = true,
+		PulseColor = Color3.fromRGB(255, 65, 210),
+	},
+	RivalsChampion = {
+		Id = "RivalsChampion",
+		Name = "RIVALS Champion",
+		Rarity = "Mythic",
+		Cost = 60,
+		Description = "巔峰競爭者限定：曜黑鈦金與動態皇冠流光。",
+		PrimaryColor = Color3.fromRGB(20, 20, 26),
+		SecondaryColor = Color3.fromRGB(230, 175, 38),
+		AccentColor = Color3.fromRGB(255, 215, 55),
+		Material = Enum.Material.Metal,
+		AccentMaterial = Enum.Material.Neon,
+		Reflectance = 0.45,
+		AnimatedPulse = true,
+		PulseColor = Color3.fromRGB(0, 235, 255),
+	},
+} :: { [string]: SkinSpec }
+
+SkinsData.Order = {
+	"Default",
+	"CyberCyan",
+	"CrimsonFury",
+	"EmeraldNeon",
+	"ArcticFrost",
+	"AmethystVoid",
+	"SakuraBlossom",
+	"GoldPlated",
+	"ObsidianMagma",
+	"DiamondChrome",
+	"HyperGalaxy",
+	"RivalsChampion",
+}
+
+function SkinsData.Get(id: string): SkinSpec?
+	return SkinsData.Skins[id]
+end
+
+return SkinsData
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="7">
+        <Properties>
+          <string name="Name">SoundData</string>
+          <string name="Source"><![CDATA[--!strict
+-- Sound ID & acoustic profile definitions for RIVALS (weapons, hitmarkers, movement, abilities, UI)
+-- Uses classic public Roblox sound IDs with tuned playback speed & volume profiles.
+
+export type SoundProfile = {
+	Id: string,
+	Volume: number,
+	Pitch: number,
+	PitchJitter: number?,
+}
+
+local SoundData = {}
+
+-- Classic verified public Roblox Sound IDs
+local SFX_GUN_RIFLE = "rbxassetid://168143115"
+local SFX_GUN_SNIPER = "rbxassetid://168143115"
+local SFX_GUN_SHOTGUN = "rbxassetid://168143115"
+local SFX_GUN_PISTOL = "rbxassetid://168143115"
+local SFX_RELOAD = "rbxassetid://160432334"
+local SFX_EQUIP = "rbxassetid://12222225"
+local SFX_MELEE_SWING = "rbxassetid://12222216"
+local SFX_DEFLECT_PING = "rbxassetid://12222084"
+local SFX_HIT_NORMAL = "rbxassetid://160432334"
+local SFX_HIT_HEADSHOT = "rbxassetid://12222084"
+local SFX_HIT_KILL = "rbxassetid://12222253"
+local SFX_EXPLOSION = "rbxassetid://12222084"
+local SFX_SLIDE = "rbxassetid://12222216"
+local SFX_JUMP = "rbxassetid://12222200"
+local SFX_UI_CLICK = "rbxassetid://12221976"
+local SFX_UI_BUY = "rbxassetid://12222253"
+local SFX_ROUND_WIN = "rbxassetid://12222253"
+local SFX_ROUND_START = "rbxassetid://12222124"
+local SFX_HEAL = "rbxassetid://12222124"
+local SFX_HORN = "rbxassetid://12222084"
+
+SoundData.Effects = {
+	-- Weapons
+	Fire_AssaultRifle = { Id = SFX_GUN_RIFLE, Volume = 0.45, Pitch = 1.15, PitchJitter = 0.08 },
+	Fire_BurstRifle = { Id = SFX_GUN_RIFLE, Volume = 0.48, Pitch = 1.32, PitchJitter = 0.06 },
+	Fire_Sniper = { Id = SFX_GUN_SNIPER, Volume = 0.85, Pitch = 0.58, PitchJitter = 0.04 },
+	Fire_Shotgun = { Id = SFX_GUN_SHOTGUN, Volume = 0.78, Pitch = 0.72, PitchJitter = 0.06 },
+	Fire_Bow = { Id = SFX_MELEE_SWING, Volume = 0.55, Pitch = 1.45, PitchJitter = 0.08 },
+	Fire_PaintballGun = { Id = SFX_JUMP, Volume = 0.45, Pitch = 1.65, PitchJitter = 0.12 },
+	Fire_Minigun = { Id = SFX_GUN_RIFLE, Volume = 0.35, Pitch = 1.45, PitchJitter = 0.10 },
+	Fire_Handgun = { Id = SFX_GUN_PISTOL, Volume = 0.48, Pitch = 1.45, PitchJitter = 0.07 },
+	Fire_Revolver = { Id = SFX_GUN_PISTOL, Volume = 0.68, Pitch = 0.88, PitchJitter = 0.05 },
+	Fire_Uzi = { Id = SFX_GUN_PISTOL, Volume = 0.38, Pitch = 1.65, PitchJitter = 0.10 },
+	Fire_FlareGun = { Id = SFX_EXPLOSION, Volume = 0.55, Pitch = 1.35, PitchJitter = 0.06 },
+	Fire_Daggers = { Id = SFX_MELEE_SWING, Volume = 0.50, Pitch = 1.80, PitchJitter = 0.10 },
+
+	-- Reload / Equip / Melee
+	ReloadStart = { Id = SFX_RELOAD, Volume = 0.42, Pitch = 0.95, PitchJitter = 0.04 },
+	ReloadDone = { Id = SFX_EQUIP, Volume = 0.45, Pitch = 1.35, PitchJitter = 0.04 },
+	Equip = { Id = SFX_EQUIP, Volume = 0.32, Pitch = 1.25, PitchJitter = 0.06 },
+	MeleeSwing = { Id = SFX_MELEE_SWING, Volume = 0.55, Pitch = 1.10, PitchJitter = 0.12 },
+	Deflect = { Id = SFX_DEFLECT_PING, Volume = 0.75, Pitch = 1.85, PitchJitter = 0.08 },
+	Dash = { Id = SFX_SLIDE, Volume = 0.62, Pitch = 1.55, PitchJitter = 0.08 },
+	BuildWall = { Id = SFX_EQUIP, Volume = 0.60, Pitch = 0.75, PitchJitter = 0.05 },
+
+	-- Combat Feedback (RIVALS signature crisp hitmarkers)
+	HitNormal = { Id = SFX_HIT_NORMAL, Volume = 0.55, Pitch = 1.75, PitchJitter = 0.06 },
+	HitHeadshot = { Id = SFX_HIT_HEADSHOT, Volume = 0.75, Pitch = 2.15, PitchJitter = 0.05 },
+	HitKill = { Id = SFX_HIT_KILL, Volume = 0.80, Pitch = 1.35, PitchJitter = 0.04 },
+
+	-- Utilities & Movement
+	Explosion = { Id = SFX_EXPLOSION, Volume = 0.85, Pitch = 0.52, PitchJitter = 0.06 },
+	Flashbang = { Id = SFX_DEFLECT_PING, Volume = 0.72, Pitch = 2.40, PitchJitter = 0.03 },
+	Heal = { Id = SFX_HEAL, Volume = 0.60, Pitch = 1.40, PitchJitter = 0.04 },
+	WarHorn = { Id = SFX_HORN, Volume = 0.75, Pitch = 0.65, PitchJitter = 0.03 },
+	Slide = { Id = SFX_SLIDE, Volume = 0.40, Pitch = 0.85, PitchJitter = 0.08 },
+	DoubleJump = { Id = SFX_JUMP, Volume = 0.48, Pitch = 1.35, PitchJitter = 0.08 },
+
+	-- UI & Match Events
+	UIClick = { Id = SFX_UI_CLICK, Volume = 0.35, Pitch = 1.20, PitchJitter = 0.05 },
+	UIBuy = { Id = SFX_UI_BUY, Volume = 0.65, Pitch = 1.15, PitchJitter = 0.03 },
+	RoundStart = { Id = SFX_ROUND_START, Volume = 0.60, Pitch = 1.05, PitchJitter = 0.02 },
+	RoundWin = { Id = SFX_ROUND_WIN, Volume = 0.70, Pitch = 1.20, PitchJitter = 0.02 },
+	RoundLose = { Id = SFX_EXPLOSION, Volume = 0.55, Pitch = 0.60, PitchJitter = 0.02 },
+} :: { [string]: SoundProfile }
+
+function SoundData.GetWeaponFireKey(weaponId: string): string
+	local key = "Fire_" .. weaponId
+	if SoundData.Effects[key] then
+		return key
+	end
+	return "Fire_AssaultRifle"
+end
+
+return SoundData
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="8">
         <Properties>
           <string name="Name">WeaponsData</string>
           <string name="Source"><![CDATA[--!strict
@@ -1510,15 +1831,15 @@ return WeaponsData
       </Item>
     </Item>
   </Item>
-  <Item class="ServerScriptService" referent="7">
+  <Item class="ServerScriptService" referent="9">
     <Properties>
       <string name="Name">ServerScriptService</string>
     </Properties>
-    <Item class="Folder" referent="8">
+    <Item class="Folder" referent="10">
       <Properties>
         <string name="Name">Server</string>
       </Properties>
-      <Item class="ModuleScript" referent="9">
+      <Item class="ModuleScript" referent="11">
         <Properties>
           <string name="Name">BotController</string>
           <string name="Source"><![CDATA[--!strict
@@ -1947,7 +2268,7 @@ return BotController
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="10">
+      <Item class="ModuleScript" referent="12">
         <Properties>
           <string name="Name">CombatServer</string>
           <string name="Source"><![CDATA[--!strict
@@ -2829,7 +3150,7 @@ return CombatServer
 ]]></string>
         </Properties>
       </Item>
-      <Item class="Script" referent="11">
+      <Item class="Script" referent="13">
         <Properties>
           <string name="Name">Main</string>
           <token name="RunContext">0</token>
@@ -2936,7 +3257,7 @@ print("[RIVALS] Server initialized successfully.")
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="12">
+      <Item class="ModuleScript" referent="14">
         <Properties>
           <string name="Name">MapBuilder</string>
           <string name="Source"><![CDATA[--!strict
@@ -3343,7 +3664,7 @@ return MapBuilder
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="13">
+      <Item class="ModuleScript" referent="15">
         <Properties>
           <string name="Name">MatchManager</string>
           <string name="Source"><![CDATA[--!strict
@@ -4081,7 +4402,7 @@ return MatchManager
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="14">
+      <Item class="ModuleScript" referent="16">
         <Properties>
           <string name="Name">PlayerDataService</string>
           <string name="Source"><![CDATA[--!strict
@@ -4094,6 +4415,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local WeaponsData = require(Shared:WaitForChild("WeaponsData"))
+local SkinsData = require(Shared:WaitForChild("SkinsData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local PlayerDataService = {}
@@ -4107,6 +4429,8 @@ export type PlayerProfile = {
 	TotalKills: number,
 	TotalWins: number,
 	UnlockedWeapons: { [string]: boolean },
+	UnlockedSkins: { [string]: boolean },
+	EquippedSkin: string,
 	Loadout: {
 		Primary: string,
 		Secondary: string,
@@ -4143,6 +4467,13 @@ local function createDefaultProfile(): PlayerProfile
 		end
 	end
 
+	local unlockedSkins: { [string]: boolean } = {}
+	for id, skin in pairs(SkinsData.Skins) do
+		if skin.Cost == 0 then
+			unlockedSkins[id] = true
+		end
+	end
+
 	local dailyProgress: { [string]: number } = {}
 	local dailyClaimed: { [string]: boolean } = {}
 	for _, taskDef in ipairs(Config.DailyTasks) do
@@ -4159,6 +4490,8 @@ local function createDefaultProfile(): PlayerProfile
 		TotalKills = 0,
 		TotalWins = 0,
 		UnlockedWeapons = unlocked,
+		UnlockedSkins = unlockedSkins,
+		EquippedSkin = "CyberCyan",
 		Loadout = {
 			Primary = Config.DefaultLoadout.Primary,
 			Secondary = Config.DefaultLoadout.Secondary,
@@ -4190,6 +4523,18 @@ local function sanitizeProfile(raw: any): PlayerProfile
 				base.UnlockedWeapons[id] = true
 			end
 		end
+	end
+
+	if type(raw.UnlockedSkins) == "table" then
+		for id, owned in pairs(raw.UnlockedSkins) do
+			if owned == true and SkinsData.Get(id) then
+				base.UnlockedSkins[id] = true
+			end
+		end
+	end
+
+	if type(raw.EquippedSkin) == "string" and SkinsData.Get(raw.EquippedSkin) and base.UnlockedSkins[raw.EquippedSkin] then
+		base.EquippedSkin = raw.EquippedSkin
 	end
 
 	if type(raw.Loadout) == "table" then
@@ -4499,6 +4844,42 @@ function PlayerDataService.Init()
 		return { success = true, message = "已解鎖並裝備 " .. spec.Name, data = profile }
 	end
 
+	local buySkinFn = Remotes.GetFunction("BuySkin")
+	buySkinFn.OnServerInvoke = function(player: Player, skinId: any)
+		if type(skinId) ~= "string" then
+			return { success = false, message = "無效的皮膚 ID" }
+		end
+		local skin = SkinsData.Get(skinId)
+		if not skin then
+			return { success = false, message = "找不到此皮膚" }
+		end
+		local profile = PlayerDataService.GetProfile(player)
+		if profile.UnlockedSkins[skinId] then
+			profile.EquippedSkin = skinId
+			PlayerDataService.SyncToClient(player)
+			return { success = true, message = "已套用皮膚 " .. skin.Name, data = profile }
+		end
+		if profile.Keys < skin.Cost then
+			return { success = false, message = string.format("Keys 不足（需要 %d Keys）", skin.Cost), data = profile }
+		end
+		profile.Keys -= skin.Cost
+		profile.UnlockedSkins[skinId] = true
+		profile.EquippedSkin = skinId
+		refreshLeaderstats(player, profile)
+		PlayerDataService.SyncToClient(player)
+		return { success = true, message = "已解鎖並裝備皮膚 " .. skin.Name, data = profile }
+	end
+
+	local equipSkinEv = Remotes.GetEvent("EquipSkin")
+	equipSkinEv.OnServerEvent:Connect(function(player: Player, skinId: any)
+		if type(skinId) ~= "string" or not SkinsData.Get(skinId) then return end
+		local profile = PlayerDataService.GetProfile(player)
+		if profile.UnlockedSkins[skinId] then
+			profile.EquippedSkin = skinId
+			PlayerDataService.SyncToClient(player)
+		end
+	end)
+
 	local reqFn = Remotes.GetFunction("RequestData")
 	reqFn.OnServerInvoke = function(player: Player)
 		return PlayerDataService.GetProfile(player)
@@ -4531,17 +4912,17 @@ return PlayerDataService
       </Item>
     </Item>
   </Item>
-  <Item class="SoundService" referent="15">
+  <Item class="SoundService" referent="17">
     <Properties>
       <string name="Name">SoundService</string>
     </Properties>
   </Item>
-  <Item class="StarterGui" referent="16">
+  <Item class="StarterGui" referent="18">
     <Properties>
       <string name="Name">StarterGui</string>
     </Properties>
   </Item>
-  <Item class="StarterPlayer" referent="17">
+  <Item class="StarterPlayer" referent="19">
     <Properties>
       <string name="Name">StarterPlayer</string>
       <token name="CameraMode">1</token>
@@ -4549,15 +4930,15 @@ return PlayerDataService
       <bool name="CharacterUseJumpPower">false</bool>
       <float name="CharacterWalkSpeed">20</float>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="18">
+    <Item class="StarterPlayerScripts" referent="20">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="Folder" referent="19">
+      <Item class="Folder" referent="21">
         <Properties>
           <string name="Name">Client</string>
         </Properties>
-        <Item class="ModuleScript" referent="20">
+        <Item class="ModuleScript" referent="22">
           <Properties>
             <string name="Name">HUDController</string>
             <string name="Source"><![CDATA[--!strict
@@ -4571,12 +4952,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local WeaponsData = require(Shared:WaitForChild("WeaponsData"))
+local SkinsData = require(Shared:WaitForChild("SkinsData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local HUDController = {}
 
 local localPlayer = Players.LocalPlayer
 local screenGui: ScreenGui
+local soundCtrl: any = nil
 
 -- Dynamic Crosshair refs
 local crosshairContainer: Frame
@@ -4584,11 +4967,14 @@ local chTop: Frame, chBottom: Frame, chLeft: Frame, chRight: Frame
 local sniperScopeFrame: Frame
 local hitmarkerFrame: Frame
 local hmLines: { Frame } = {}
+local killPopupLabel: TextLabel
 
 -- Top Scoreboard refs
 local scoreboardFrame: Frame
 local scoreALabel: TextLabel, scoreBLabel: TextLabel, timerLabel: TextLabel, phaseLabel: TextLabel
 local dotsAContainer: Frame, dotsBContainer: Frame
+local pipsA: { Frame } = {}
+local pipsB: { Frame } = {}
 local lobbyTopBar: Frame
 local keysTopLabel: TextLabel, levelTopLabel: TextLabel, streakTopLabel: TextLabel
 
@@ -4606,11 +4992,12 @@ local reloadBarBg: Frame, reloadBarFill: Frame
 local abilityLabel: TextLabel, abilityBarFill: Frame
 
 -- Bottom Hotbar 1-4
-local hotbarSlots: { { Frame: Frame, NameLbl: TextLabel, Stroke: UIStroke } } = {}
+local hotbarSlots: { { Frame: Frame, NameLbl: TextLabel, Stroke: UIStroke, AccentBar: Frame } } = {}
 
 -- Overlays
 local flashOverlay: Frame
 local paintContainer: Frame
+local damageVignette: Frame
 
 -- Runtime HUD values
 local currentSpreadGap = 8
@@ -4620,8 +5007,10 @@ local showTimer = false
 local trailHP = Config.MaxHealth
 local lastHP = Config.MaxHealth
 local openShopCallback: (() -> ())? = nil
+local openSkinsCallback: (() -> ())? = nil
 local hitmarkerToken = 0
 local flashToken = 0
+local killPopupToken = 0
 local activeFlashTween: Tween? = nil
 
 local function makeCorner(parent: Instance, radius: number)
@@ -4636,6 +5025,17 @@ local function makeStroke(parent: Instance, color: Color3, thickness: number): U
 	s.Thickness = thickness
 	s.Parent = parent
 	return s
+end
+
+local function makeGradient(parent: Instance, c0: Color3, c1: Color3, rotation: number?)
+	local g = Instance.new("UIGradient")
+	g.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, c0),
+		ColorSequenceKeypoint.new(1, c1),
+	})
+	g.Rotation = rotation or 90
+	g.Parent = parent
+	return g
 end
 
 local function buildCrosshair(parent: ScreenGui)
@@ -4751,125 +5151,181 @@ local function buildCrosshair(parent: ScreenGui)
 end
 
 local function buildTopBars(parent: ScreenGui)
-	-- Lobby Top Bar (Keys, Level, Streak, Shop Button)
+	-- RIVALS Glossy Lobby Top Bar (Keys, Level, WinStreak, WEAPONS [B], SKINS [K])
 	lobbyTopBar = Instance.new("Frame")
 	lobbyTopBar.Name = "LobbyTopBar"
-	lobbyTopBar.Size = UDim2.fromOffset(500, 44)
+	lobbyTopBar.Size = UDim2.fromOffset(580, 50)
 	lobbyTopBar.Position = UDim2.new(0.5, 0, 0, 14)
 	lobbyTopBar.AnchorPoint = Vector2.new(0.5, 0)
-	lobbyTopBar.BackgroundColor3 = Config.Colors.BgDark
-	lobbyTopBar.BackgroundTransparency = 0.15
+	lobbyTopBar.BackgroundColor3 = Color3.fromRGB(20, 25, 38)
+	lobbyTopBar.BackgroundTransparency = 0.08
 	lobbyTopBar.BorderSizePixel = 0
-	makeCorner(lobbyTopBar, 10)
-	makeStroke(lobbyTopBar, Config.Colors.TeamA, 1.5)
+	makeCorner(lobbyTopBar, 14)
+	makeStroke(lobbyTopBar, Config.Colors.TeamA, 1.8)
+	makeGradient(lobbyTopBar, Color3.fromRGB(28, 36, 56), Color3.fromRGB(13, 17, 26), 90)
 	lobbyTopBar.Parent = parent
 
 	keysTopLabel = Instance.new("TextLabel")
-	keysTopLabel.Size = UDim2.new(0.26, 0, 1, 0)
-	keysTopLabel.Position = UDim2.fromScale(0.02, 0)
-	keysTopLabel.BackgroundTransparency = 1
+	keysTopLabel.Size = UDim2.fromOffset(105, 34)
+	keysTopLabel.Position = UDim2.fromOffset(12, 8)
+	keysTopLabel.BackgroundColor3 = Color3.fromRGB(35, 30, 18)
+	keysTopLabel.BackgroundTransparency = 0.2
 	keysTopLabel.Font = Enum.Font.GothamBlack
 	keysTopLabel.Text = "🗝️ 30"
 	keysTopLabel.TextColor3 = Config.Colors.Gold
-	keysTopLabel.TextSize = 18
+	keysTopLabel.TextSize = 17
+	makeCorner(keysTopLabel, 9)
+	makeStroke(keysTopLabel, Config.Colors.Gold, 1.2)
 	keysTopLabel.Parent = lobbyTopBar
 
 	levelTopLabel = Instance.new("TextLabel")
-	levelTopLabel.Size = UDim2.new(0.24, 0, 1, 0)
-	levelTopLabel.Position = UDim2.fromScale(0.28, 0)
-	levelTopLabel.BackgroundTransparency = 1
-	levelTopLabel.Font = Enum.Font.GothamBold
-	levelTopLabel.Text = "LV. 1"
+	levelTopLabel.Size = UDim2.fromOffset(92, 34)
+	levelTopLabel.Position = UDim2.fromOffset(125, 8)
+	levelTopLabel.BackgroundColor3 = Color3.fromRGB(24, 34, 52)
+	levelTopLabel.BackgroundTransparency = 0.2
+	levelTopLabel.Font = Enum.Font.GothamBlack
+	levelTopLabel.Text = "⭐ LV. 1"
 	levelTopLabel.TextColor3 = Config.Colors.TextPrimary
-	levelTopLabel.TextSize = 16
+	levelTopLabel.TextSize = 15
+	makeCorner(levelTopLabel, 9)
+	makeStroke(levelTopLabel, Color3.fromRGB(85, 110, 150), 1.2)
 	levelTopLabel.Parent = lobbyTopBar
 
 	streakTopLabel = Instance.new("TextLabel")
-	streakTopLabel.Size = UDim2.new(0.22, 0, 1, 0)
-	streakTopLabel.Position = UDim2.fromScale(0.52, 0)
-	streakTopLabel.BackgroundTransparency = 1
-	streakTopLabel.Font = Enum.Font.GothamBold
+	streakTopLabel.Size = UDim2.fromOffset(82, 34)
+	streakTopLabel.Position = UDim2.fromOffset(225, 8)
+	streakTopLabel.BackgroundColor3 = Color3.fromRGB(45, 20, 26)
+	streakTopLabel.BackgroundTransparency = 0.2
+	streakTopLabel.Font = Enum.Font.GothamBlack
 	streakTopLabel.Text = "🔥 0"
 	streakTopLabel.TextColor3 = Config.Colors.TeamB
 	streakTopLabel.TextSize = 16
+	makeCorner(streakTopLabel, 9)
+	makeStroke(streakTopLabel, Config.Colors.TeamB, 1.2)
 	streakTopLabel.Parent = lobbyTopBar
 
 	local shopBtn = Instance.new("TextButton")
-	shopBtn.Size = UDim2.new(0.24, -8, 0.76, 0)
-	shopBtn.Position = UDim2.new(0.76, 2, 0.12, 0)
+	shopBtn.Size = UDim2.fromOffset(128, 36)
+	shopBtn.Position = UDim2.fromOffset(318, 7)
 	shopBtn.BackgroundColor3 = Config.Colors.TeamA
 	shopBtn.Font = Enum.Font.GothamBlack
 	shopBtn.Text = "WEAPONS [B]"
 	shopBtn.TextColor3 = Config.Colors.BgDark
 	shopBtn.TextSize = 13
 	shopBtn.BorderSizePixel = 0
-	makeCorner(shopBtn, 7)
+	makeCorner(shopBtn, 9)
+	makeGradient(shopBtn, Color3.fromRGB(60, 245, 255), Color3.fromRGB(0, 175, 235), 90)
 	shopBtn.Parent = lobbyTopBar
 	shopBtn.MouseButton1Click:Connect(function()
+		if soundCtrl then soundCtrl.Play("UIClick") end
 		if openShopCallback then openShopCallback() end
 	end)
 
-	-- Match FT5 Scoreboard
+	local skinsBtn = Instance.new("TextButton")
+	skinsBtn.Size = UDim2.fromOffset(116, 36)
+	skinsBtn.Position = UDim2.fromOffset(454, 7)
+	skinsBtn.BackgroundColor3 = Color3.fromRGB(185, 85, 255)
+	skinsBtn.Font = Enum.Font.GothamBlack
+	skinsBtn.Text = "✨ SKINS [K]"
+	skinsBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	skinsBtn.TextSize = 13
+	skinsBtn.BorderSizePixel = 0
+	makeCorner(skinsBtn, 9)
+	makeStroke(skinsBtn, Color3.fromRGB(235, 165, 255), 1.3)
+	makeGradient(skinsBtn, Color3.fromRGB(205, 95, 255), Color3.fromRGB(125, 45, 220), 90)
+	skinsBtn.Parent = lobbyTopBar
+	skinsBtn.MouseButton1Click:Connect(function()
+		if soundCtrl then soundCtrl.Play("UIClick") end
+		if openSkinsCallback then openSkinsCallback() elseif openShopCallback then openShopCallback() end
+	end)
+
+	-- Match FT5 Esports Scoreboard
 	scoreboardFrame = Instance.new("Frame")
 	scoreboardFrame.Name = "Scoreboard"
-	scoreboardFrame.Size = UDim2.fromOffset(360, 68)
+	scoreboardFrame.Size = UDim2.fromOffset(430, 80)
 	scoreboardFrame.Position = UDim2.new(0.5, 0, 0, 12)
 	scoreboardFrame.AnchorPoint = Vector2.new(0.5, 0)
 	scoreboardFrame.BackgroundColor3 = Config.Colors.BgDark
-	scoreboardFrame.BackgroundTransparency = 0.15
+	scoreboardFrame.BackgroundTransparency = 0.08
 	scoreboardFrame.BorderSizePixel = 0
 	scoreboardFrame.Visible = false
-	makeCorner(scoreboardFrame, 10)
-	makeStroke(scoreboardFrame, Color3.fromRGB(70, 82, 106), 1.5)
+	makeCorner(scoreboardFrame, 14)
+	makeStroke(scoreboardFrame, Color3.fromRGB(85, 102, 138), 1.8)
+	makeGradient(scoreboardFrame, Color3.fromRGB(26, 32, 48), Color3.fromRGB(12, 15, 24), 90)
 	scoreboardFrame.Parent = parent
 
 	scoreALabel = Instance.new("TextLabel")
-	scoreALabel.Size = UDim2.fromOffset(72, 42)
-	scoreALabel.Position = UDim2.fromOffset(10, 4)
+	scoreALabel.Size = UDim2.fromOffset(76, 46)
+	scoreALabel.Position = UDim2.fromOffset(10, 6)
 	scoreALabel.BackgroundColor3 = Config.Colors.TeamA
-	scoreALabel.BackgroundTransparency = 0.82
+	scoreALabel.BackgroundTransparency = 0.78
 	scoreALabel.Font = Enum.Font.GothamBlack
 	scoreALabel.Text = "0"
 	scoreALabel.TextColor3 = Config.Colors.TeamA
-	scoreALabel.TextSize = 28
-	makeCorner(scoreALabel, 8)
+	scoreALabel.TextSize = 30
+	makeCorner(scoreALabel, 10)
+	makeStroke(scoreALabel, Config.Colors.TeamA, 1.5)
 	scoreALabel.Parent = scoreboardFrame
 
 	scoreBLabel = Instance.new("TextLabel")
-	scoreBLabel.Size = UDim2.fromOffset(72, 42)
-	scoreBLabel.Position = UDim2.new(1, -82, 0, 4)
+	scoreBLabel.Size = UDim2.fromOffset(76, 46)
+	scoreBLabel.Position = UDim2.new(1, -86, 0, 6)
 	scoreBLabel.BackgroundColor3 = Config.Colors.TeamB
-	scoreBLabel.BackgroundTransparency = 0.82
+	scoreBLabel.BackgroundTransparency = 0.78
 	scoreBLabel.Font = Enum.Font.GothamBlack
 	scoreBLabel.Text = "0"
 	scoreBLabel.TextColor3 = Config.Colors.TeamB
-	scoreBLabel.TextSize = 28
-	makeCorner(scoreBLabel, 8)
+	scoreBLabel.TextSize = 30
+	makeCorner(scoreBLabel, 10)
+	makeStroke(scoreBLabel, Config.Colors.TeamB, 1.5)
 	scoreBLabel.Parent = scoreboardFrame
 
+	-- 5-pip FT5 Round Indicators
+	table.clear(pipsA)
+	table.clear(pipsB)
+	for i = 1, Config.RoundsToWin do
+		local pa = Instance.new("Frame")
+		pa.Size = UDim2.fromOffset(12, 6)
+		pa.Position = UDim2.fromOffset(10 + (i - 1) * 16, 58)
+		pa.BackgroundColor3 = Color3.fromRGB(45, 54, 72)
+		pa.BorderSizePixel = 0
+		makeCorner(pa, 3)
+		pa.Parent = scoreboardFrame
+		table.insert(pipsA, pa)
+
+		local pb = Instance.new("Frame")
+		pb.Size = UDim2.fromOffset(12, 6)
+		pb.Position = UDim2.new(1, -22 - (i - 1) * 16, 0, 58)
+		pb.BackgroundColor3 = Color3.fromRGB(45, 54, 72)
+		pb.BorderSizePixel = 0
+		makeCorner(pb, 3)
+		pb.Parent = scoreboardFrame
+		table.insert(pipsB, pb)
+	end
+
 	timerLabel = Instance.new("TextLabel")
-	timerLabel.Size = UDim2.new(1, -172, 0, 28)
-	timerLabel.Position = UDim2.fromOffset(86, 4)
+	timerLabel.Size = UDim2.new(1, -184, 0, 30)
+	timerLabel.Position = UDim2.fromOffset(92, 6)
 	timerLabel.BackgroundTransparency = 1
 	timerLabel.Font = Enum.Font.GothamBlack
 	timerLabel.Text = "1:30"
 	timerLabel.TextColor3 = Config.Colors.TextPrimary
-	timerLabel.TextSize = 22
+	timerLabel.TextSize = 24
 	timerLabel.Parent = scoreboardFrame
 
 	phaseLabel = Instance.new("TextLabel")
-	phaseLabel.Size = UDim2.new(1, -172, 0, 18)
-	phaseLabel.Position = UDim2.fromOffset(86, 30)
+	phaseLabel.Size = UDim2.new(1, -184, 0, 18)
+	phaseLabel.Position = UDim2.fromOffset(92, 36)
 	phaseLabel.BackgroundTransparency = 1
 	phaseLabel.Font = Enum.Font.GothamBold
 	phaseLabel.Text = "ROUND 1 • FT5"
-	phaseLabel.TextColor3 = Config.Colors.TextMuted
+	phaseLabel.TextColor3 = Config.Colors.Gold
 	phaseLabel.TextSize = 12
 	phaseLabel.Parent = scoreboardFrame
 
 	dotsAContainer = Instance.new("Frame")
-	dotsAContainer.Size = UDim2.fromOffset(120, 14)
-	dotsAContainer.Position = UDim2.fromOffset(12, 50)
+	dotsAContainer.Size = UDim2.fromOffset(96, 12)
+	dotsAContainer.Position = UDim2.fromOffset(94, 58)
 	dotsAContainer.BackgroundTransparency = 1
 	dotsAContainer.Parent = scoreboardFrame
 	local layoutA = Instance.new("UIListLayout")
@@ -4878,8 +5334,8 @@ local function buildTopBars(parent: ScreenGui)
 	layoutA.Parent = dotsAContainer
 
 	dotsBContainer = Instance.new("Frame")
-	dotsBContainer.Size = UDim2.fromOffset(120, 14)
-	dotsBContainer.Position = UDim2.new(1, -132, 0, 50)
+	dotsBContainer.Size = UDim2.fromOffset(96, 12)
+	dotsBContainer.Position = UDim2.new(1, -190, 0, 58)
 	dotsBContainer.BackgroundTransparency = 1
 	dotsBContainer.Parent = scoreboardFrame
 	local layoutB = Instance.new("UIListLayout")
@@ -5054,10 +5510,10 @@ local function buildBottomPanels(parent: ScreenGui)
 	abilityLabel.TextSize = 13
 	abilityLabel.Parent = abilityPanel
 
-	-- Bottom Center 1-4 Hotbar
+	-- Bottom Center 1-4 RIVALS Hotbar
 	local hotbar = Instance.new("Frame")
 	hotbar.Name = "Hotbar"
-	hotbar.Size = UDim2.fromOffset(472, 60)
+	hotbar.Size = UDim2.fromOffset(512, 70)
 	hotbar.Position = UDim2.new(0.5, 0, 1, -18)
 	hotbar.AnchorPoint = Vector2.new(0.5, 1)
 	hotbar.BackgroundTransparency = 1
@@ -5065,37 +5521,58 @@ local function buildBottomPanels(parent: ScreenGui)
 
 	for i = 1, 4 do
 		local slot = Instance.new("Frame")
-		slot.Size = UDim2.fromOffset(110, 52)
-		slot.Position = UDim2.fromOffset((i - 1) * 120, 8)
+		slot.Size = UDim2.fromOffset(118, 60)
+		slot.Position = UDim2.fromOffset((i - 1) * 130, 8)
 		slot.BackgroundColor3 = Config.Colors.BgDark
-		slot.BackgroundTransparency = 0.2
+		slot.BackgroundTransparency = 0.1
 		slot.BorderSizePixel = 0
-		makeCorner(slot, 8)
-		local st = makeStroke(slot, Color3.fromRGB(65, 76, 98), 1.5)
+		makeCorner(slot, 10)
+		makeGradient(slot, Color3.fromRGB(30, 38, 56), Color3.fromRGB(14, 18, 28), 90)
+		local st = makeStroke(slot, Color3.fromRGB(70, 84, 112), 1.6)
 		slot.Parent = hotbar
 
 		local keyBadge = Instance.new("TextLabel")
-		keyBadge.Size = UDim2.fromOffset(20, 18)
-		keyBadge.Position = UDim2.fromOffset(6, 4)
-		keyBadge.BackgroundTransparency = 1
+		keyBadge.Size = UDim2.fromOffset(22, 20)
+		keyBadge.Position = UDim2.fromOffset(6, 5)
+		keyBadge.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
+		keyBadge.BackgroundTransparency = 0.2
 		keyBadge.Font = Enum.Font.GothamBlack
 		keyBadge.Text = tostring(i)
 		keyBadge.TextColor3 = Config.Colors.Gold
 		keyBadge.TextSize = 13
-		keyBadge.TextXAlignment = Enum.TextXAlignment.Left
+		makeCorner(keyBadge, 5)
 		keyBadge.Parent = slot
 
+		local catLbl = Instance.new("TextLabel")
+		catLbl.Size = UDim2.new(1, -34, 0, 16)
+		catLbl.Position = UDim2.fromOffset(32, 6)
+		catLbl.BackgroundTransparency = 1
+		catLbl.Font = Enum.Font.GothamBold
+		catLbl.Text = string.upper(Config.SlotNames[i])
+		catLbl.TextColor3 = Config.Colors.TextMuted
+		catLbl.TextSize = 10
+		catLbl.TextXAlignment = Enum.TextXAlignment.Left
+		catLbl.Parent = slot
+
 		local nameLbl = Instance.new("TextLabel")
-		nameLbl.Size = UDim2.new(1, -12, 0, 26)
-		nameLbl.Position = UDim2.fromOffset(6, 22)
+		nameLbl.Size = UDim2.new(1, -14, 0, 24)
+		nameLbl.Position = UDim2.fromOffset(7, 26)
 		nameLbl.BackgroundTransparency = 1
-		nameLbl.Font = Enum.Font.GothamBold
+		nameLbl.Font = Enum.Font.GothamBlack
 		nameLbl.Text = Config.SlotNames[i]
 		nameLbl.TextColor3 = Config.Colors.TextPrimary
 		nameLbl.TextScaled = true
 		nameLbl.Parent = slot
 
-		hotbarSlots[i] = { Frame = slot, NameLbl = nameLbl, Stroke = st }
+		local accentBar = Instance.new("Frame")
+		accentBar.Size = UDim2.new(1, -14, 0, 4)
+		accentBar.Position = UDim2.new(0, 7, 1, -7)
+		accentBar.BackgroundColor3 = Config.Colors.TeamA
+		accentBar.BorderSizePixel = 0
+		makeCorner(accentBar, 2)
+		accentBar.Parent = slot
+
+		hotbarSlots[i] = { Frame = slot, NameLbl = nameLbl, Stroke = st, AccentBar = accentBar }
 	end
 end
 
@@ -5115,10 +5592,39 @@ local function buildOverlays(parent: ScreenGui)
 	paintContainer.BackgroundTransparency = 1
 	paintContainer.ZIndex = 18
 	paintContainer.Parent = parent
+
+	damageVignette = Instance.new("Frame")
+	damageVignette.Name = "DamageVignette"
+	damageVignette.Size = UDim2.fromScale(1, 1)
+	damageVignette.BackgroundColor3 = Color3.fromRGB(255, 32, 48)
+	damageVignette.BackgroundTransparency = 1
+	damageVignette.ZIndex = 15
+	damageVignette.Parent = parent
+
+	killPopupLabel = Instance.new("TextLabel")
+	killPopupLabel.Name = "KillPopup"
+	killPopupLabel.Size = UDim2.fromOffset(320, 38)
+	killPopupLabel.Position = UDim2.new(0.5, 0, 0.62, 0)
+	killPopupLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+	killPopupLabel.BackgroundColor3 = Color3.fromRGB(24, 14, 18)
+	killPopupLabel.BackgroundTransparency = 0.2
+	killPopupLabel.Font = Enum.Font.GothamBlack
+	killPopupLabel.Text = "☠ ELIMINATED!"
+	killPopupLabel.TextColor3 = Config.Colors.HitKill
+	killPopupLabel.TextSize = 20
+	killPopupLabel.Visible = false
+	killPopupLabel.ZIndex = 14
+	makeCorner(killPopupLabel, 10)
+	makeStroke(killPopupLabel, Config.Colors.HitKill, 2)
+	killPopupLabel.Parent = parent
 end
 
 function HUDController.SetOpenShopCallback(cb: () -> ())
 	openShopCallback = cb
+end
+
+function HUDController.SetOpenSkinsCallback(cb: () -> ())
+	openSkinsCallback = cb
 end
 
 function HUDController.SetCrosshairSpread(gapPixels: number)
@@ -5136,7 +5642,10 @@ end
 
 function HUDController.UpdateAmmo(weaponName: string, mag: number, reserve: number, reloadProgress: number?)
 	if weaponNameLabel then weaponNameLabel.Text = string.upper(weaponName) end
-	if ammoMagLabel then ammoMagLabel.Text = tostring(mag) end
+	if ammoMagLabel then
+		ammoMagLabel.Text = tostring(mag)
+		ammoMagLabel.TextColor3 = if mag <= 3 then Config.Colors.TeamB else Config.Colors.TextPrimary
+	end
 	if ammoResLabel then
 		ammoResLabel.Text = if reserve > 0 then ("/ " .. tostring(reserve)) else "∞"
 	end
@@ -5158,17 +5667,20 @@ function HUDController.UpdateAbility(label: string, readyRatio: number)
 	end
 end
 
-function HUDController.UpdateHotbar(loadout: { Primary: string, Secondary: string, Melee: string, Utility: string }, activeSlot: number)
+function HUDController.UpdateHotbar(loadout: { Primary: string, Secondary: string, Melee: string, Utility: string }, activeSlot: number, skinId: string?)
 	local ids = { loadout.Primary, loadout.Secondary, loadout.Melee, loadout.Utility }
+	local skin = if skinId then SkinsData.Get(skinId) else nil
 	for i = 1, 4 do
 		local slot = hotbarSlots[i]
 		if not slot then continue end
 		local spec = WeaponsData.Get(ids[i])
 		slot.NameLbl.Text = if spec then spec.Name else ids[i]
 		local selected = (i == activeSlot)
-		slot.Frame.Position = UDim2.fromOffset((i - 1) * 120, if selected then 0 else 8)
-		slot.Stroke.Color = if selected then Config.Colors.TeamA else Color3.fromRGB(65, 76, 98)
-		slot.Stroke.Thickness = if selected then 2.5 else 1.5
+		slot.Frame.Position = UDim2.fromOffset((i - 1) * 130, if selected then 0 else 8)
+		local accentCol = if skin and skin.Id ~= "Default" then skin.AccentColor elseif spec then spec.AccentColor else Config.Colors.TeamA
+		slot.AccentBar.BackgroundColor3 = accentCol
+		slot.Stroke.Color = if selected then accentCol else Color3.fromRGB(70, 84, 112)
+		slot.Stroke.Thickness = if selected then 2.6 else 1.5
 	end
 end
 
@@ -5189,8 +5701,16 @@ function HUDController.UpdateMatchScoreboard(state: string, payload: any)
 		return
 	end
 
-	if scoreALabel then scoreALabel.Text = tostring(payload.ScoreA or 0) end
-	if scoreBLabel then scoreBLabel.Text = tostring(payload.ScoreB or 0) end
+	local sA = payload.ScoreA or 0
+	local sB = payload.ScoreB or 0
+	if scoreALabel then scoreALabel.Text = tostring(sA) end
+	if scoreBLabel then scoreBLabel.Text = tostring(sB) end
+	for i, pip in ipairs(pipsA) do
+		pip.BackgroundColor3 = if i <= sA then Config.Colors.TeamA else Color3.fromRGB(45, 54, 72)
+	end
+	for i, pip in ipairs(pipsB) do
+		pip.BackgroundColor3 = if i <= sB then Config.Colors.TeamB else Color3.fromRGB(45, 54, 72)
+	end
 	if phaseLabel then
 		if state == "MAP_VOTE" then
 			phaseLabel.Text = "MAP VOTE • FT5"
@@ -5226,17 +5746,21 @@ function HUDController.UpdateMatchScoreboard(state: string, payload: any)
 	rebuildDots(dotsBContainer, payload.TotalB or 1, payload.AliveB or 0, Config.Colors.TeamB)
 end
 
-function HUDController.ShowHitmarker(damage: number, isHeadshot: boolean, isKill: boolean, hitPos: Vector3)
+function HUDController.ShowHitmarker(damage: number, isHeadshot: boolean, isKill: boolean, hitPos: Vector3, victimName: string?)
 	if not hitmarkerFrame then return end
 
 	local col = Config.Colors.HitNormal
 	local scale = 1.0
 	if isKill then
 		col = Config.Colors.HitKill
-		scale = 1.5
+		scale = 1.55
+		if soundCtrl then soundCtrl.Play("HitKill") end
 	elseif isHeadshot then
 		col = Config.Colors.HitCrit
-		scale = 1.3
+		scale = 1.35
+		if soundCtrl then soundCtrl.Play("HitHeadshot") end
+	else
+		if soundCtrl then soundCtrl.Play("HitNormal") end
 	end
 
 	hitmarkerToken += 1
@@ -5252,6 +5776,23 @@ function HUDController.ShowHitmarker(damage: number, isHeadshot: boolean, isKill
 			hitmarkerFrame.Visible = false
 		end
 	end)
+
+	-- RIVALS-style Elimination Banner Popup
+	if isKill and killPopupLabel then
+		killPopupToken += 1
+		local kToken = killPopupToken
+		killPopupLabel.Text = if victimName and victimName ~= ""
+			then ("☠ ELIMINATED " .. string.upper(victimName))
+			else "☠ ELIMINATED!"
+		killPopupLabel.Visible = true
+		killPopupLabel.BackgroundTransparency = 0.15
+		killPopupLabel.TextTransparency = 0
+		task.delay(1.35, function()
+			if killPopupLabel and killPopupToken == kToken then
+				killPopupLabel.Visible = false
+			end
+		end)
+	end
 
 	-- Floating Damage Number projected to screen
 	local cam = workspace.CurrentCamera
@@ -5389,7 +5930,8 @@ function HUDController.TriggerStatusEffect(effectType: string, duration: number)
 	end
 end
 
-function HUDController.Init()
+function HUDController.Init(soundController: any?)
+	soundCtrl = soundController
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
 	screenGui = Instance.new("ScreenGui")
 	screenGui.Name = "RIVALS_HUD"
@@ -5404,15 +5946,15 @@ function HUDController.Init()
 	buildOverlays(screenGui)
 
 	-- Wire server events
-	Remotes.GetEvent("HitConfirm").OnClientEvent:Connect(function(dmg, isHead, isKill, hitPos)
-		HUDController.ShowHitmarker(dmg, isHead, isKill, hitPos)
+	Remotes.GetEvent("HitConfirm").OnClientEvent:Connect(function(dmg, isHead, isKill, hitPos, victimName)
+		HUDController.ShowHitmarker(dmg, isHead, isKill, hitPos, victimName)
 	end)
 
 	Remotes.GetEvent("KillFeedEvent").OnClientEvent:Connect(function(killerName, victimName, weaponName, isHeadshot)
 		HUDController.AddKillFeedEntry(killerName, victimName, weaponName, isHeadshot)
 	end)
 
-	-- Per-frame HUD updates (Crosshair spread, HP trail, Match Timer)
+	-- Per-frame HUD updates (Crosshair spread, HP trail, Damage Vignette, Match Timer)
 	RunService.RenderStepped:Connect(function(dt: number)
 		-- Crosshair smooth expansion
 		currentSpreadGap += (targetSpreadGap - currentSpreadGap) * math.min(1, dt * 18)
@@ -5422,7 +5964,7 @@ function HUDController.Init()
 		chLeft.Position = UDim2.new(0.5, -(g + 5), 0.5, 0)
 		chRight.Position = UDim2.new(0.5, g + 5, 0.5, 0)
 
-		-- Dual-layer Health Bar
+		-- Dual-layer Health Bar + Damage Vignette Flash
 		local char = localPlayer.Character
 		local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
 		if hum then
@@ -5437,10 +5979,17 @@ function HUDController.Init()
 
 			if hp < lastHP then
 				trailHP = math.max(trailHP, lastHP)
+				if damageVignette then
+					damageVignette.BackgroundTransparency = 0.72
+				end
 			end
 			lastHP = hp
 			trailHP = math.max(hp, trailHP - 45 * dt)
 			hpTrail.Size = UDim2.fromScale(math.clamp(trailHP / maxHp, 0, 1), 1)
+		end
+
+		if damageVignette and damageVignette.BackgroundTransparency < 1 then
+			damageVignette.BackgroundTransparency = math.min(1, damageVignette.BackgroundTransparency + dt * 1.8)
 		end
 
 		-- Match countdown timer
@@ -5457,7 +6006,7 @@ return HUDController
 ]]></string>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="21">
+        <Item class="LocalScript" referent="23">
           <Properties>
             <string name="Name">Main</string>
             <string name="Source"><![CDATA[--!strict
@@ -5472,6 +6021,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local ClientFolder = script.Parent
+local SoundController = require(ClientFolder:WaitForChild("SoundController"))
 local MovementController = require(ClientFolder:WaitForChild("MovementController"))
 local HUDController = require(ClientFolder:WaitForChild("HUDController"))
 local WeaponController = require(ClientFolder:WaitForChild("WeaponController"))
@@ -5498,16 +6048,19 @@ UserInputService.MouseIconEnabled = false
 task.spawn(setupCameraForCharacter, localPlayer.Character)
 
 -- Initialize all client controllers in dependency order
-MovementController.Init()
-HUDController.Init()
+SoundController.Init()
+MovementController.Init(SoundController)
+HUDController.Init(SoundController)
 WeaponController.Init({
 	MovementController = MovementController,
 	HUDController = HUDController,
+	SoundController = SoundController,
 })
 MenuController.Init({
 	MovementController = MovementController,
 	WeaponController = WeaponController,
 	HUDController = HUDController,
+	SoundController = SoundController,
 })
 
 -- Sync Player Data & Match State events
@@ -5539,7 +6092,7 @@ print("[RIVALS] Client initialized successfully.")
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="22">
+        <Item class="ModuleScript" referent="24">
           <Properties>
             <string name="Name">MenuController</string>
             <string name="Source"><![CDATA[--!strict
@@ -5553,6 +6106,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local WeaponsData = require(Shared:WaitForChild("WeaponsData"))
+local SkinsData = require(Shared:WaitForChild("SkinsData"))
 local MapsData = require(Shared:WaitForChild("MapsData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
@@ -5562,6 +6116,7 @@ type MenuDeps = {
 	MovementController: any,
 	WeaponController: any,
 	HUDController: any,
+	SoundController: any?,
 }
 
 local deps: MenuDeps
@@ -5599,6 +6154,7 @@ local announcementLabel: TextLabel
 local playerProfile: any = nil
 local currentTab = "Primary"
 local selectedWeaponId = "AssaultRifle"
+local selectedSkinId = "CyberCyan"
 local isShopOpen = false
 local isPreRoundSelect = false
 local isMapVoteOpen = false
@@ -5630,10 +6186,42 @@ local function refreshMouseLock()
 end
 
 local function refreshDetailPane()
+	if currentTab == "Skins" then
+		local skin = SkinsData.Get(selectedSkinId)
+		if not skin then return end
+		local rarityCol = (SkinsData.RarityColors :: any)[skin.Rarity] or Config.Colors.TeamA
+		detailTitle.Text = skin.Name
+		detailTitle.TextColor3 = rarityCol
+		detailDesc.Text = skin.Description
+		detailSpecial.Text = string.format("★ 稀有度：%s  |  套用於全部 24 把武器", string.upper(skin.Rarity))
+		barDmg.Size = UDim2.fromScale(if skin.AnimatedPulse then 1.0 else 0.72, 1)
+		barRate.Size = UDim2.fromScale(math.clamp(0.35 + skin.Reflectance, 0.25, 1), 1)
+		barMob.Size = UDim2.fromScale(if skin.Rarity == "Mythic" then 1.0 elseif skin.Rarity == "Legendary" then 0.88 elseif skin.Rarity == "Epic" then 0.72 elseif skin.Rarity == "Rare" then 0.55 else 0.4, 1)
+
+		local owned = playerProfile and playerProfile.UnlockedSkins and playerProfile.UnlockedSkins[skin.Id] == true
+		local equipped = playerProfile and playerProfile.EquippedSkin == skin.Id
+
+		if equipped then
+			actionBtn.Text = "✔ 使用中 (EQUIPPED)"
+			actionBtn.BackgroundColor3 = Color3.fromRGB(58, 68, 86)
+			actionBtn.TextColor3 = Config.Colors.TextMuted
+		elseif owned then
+			actionBtn.Text = "✨ 套用此皮膚 (EQUIP SKIN)"
+			actionBtn.BackgroundColor3 = rarityCol
+			actionBtn.TextColor3 = Config.Colors.BgDark
+		else
+			actionBtn.Text = string.format("🗝️ 解鎖皮膚 (%d Keys)", skin.Cost)
+			actionBtn.BackgroundColor3 = Config.Colors.Gold
+			actionBtn.TextColor3 = Config.Colors.BgDark
+		end
+		return
+	end
+
 	local spec = WeaponsData.Get(selectedWeaponId)
 	if not spec then return end
 
 	detailTitle.Text = spec.Name
+	detailTitle.TextColor3 = Config.Colors.TeamA
 	detailDesc.Text = spec.Description
 	detailSpecial.Text = "★ 特色：" .. spec.StatsDisplay.Special
 	barDmg.Size = UDim2.fromScale(math.clamp(spec.StatsDisplay.Damage / 100, 0.05, 1), 1)
@@ -5644,7 +6232,7 @@ local function refreshDetailPane()
 	local equipped = playerProfile and playerProfile.Loadout and playerProfile.Loadout[spec.Slot] == spec.Id
 
 	if equipped then
-		actionBtn.Text = "已裝備 (EQUIPPED)"
+		actionBtn.Text = "✔ 已裝備 (EQUIPPED)"
 		actionBtn.BackgroundColor3 = Color3.fromRGB(58, 68, 86)
 		actionBtn.TextColor3 = Config.Colors.TextMuted
 	elseif owned then
@@ -5695,74 +6283,165 @@ local function rebuildWeaponGrid()
 		if ch:IsA("TextButton") then ch:Destroy() end
 	end
 
-	local list = (WeaponsData.BySlot :: any)[currentTab] or {}
-	for _, wId in ipairs(list) do
-		local spec = WeaponsData.Get(wId)
-		if not spec then continue end
+	if currentTab == "Skins" then
+		weaponGrid.CanvasSize = UDim2.fromOffset(0, 460)
+		for _, skinId in ipairs(SkinsData.Order) do
+			local skin = SkinsData.Get(skinId)
+			if not skin then continue end
+			local rarityCol = (SkinsData.RarityColors :: any)[skin.Rarity] or Config.Colors.TeamA
+			local owned = playerProfile and playerProfile.UnlockedSkins and playerProfile.UnlockedSkins[skinId] == true
+			local equipped = playerProfile and playerProfile.EquippedSkin == skinId
 
-		local owned = playerProfile and playerProfile.UnlockedWeapons and playerProfile.UnlockedWeapons[wId] == true
-		local equipped = playerProfile and playerProfile.Loadout and playerProfile.Loadout[spec.Slot] == wId
+			local card = Instance.new("TextButton")
+			card.Name = skinId
+			card.Size = UDim2.fromOffset(156, 86)
+			card.BackgroundColor3 = if skinId == selectedSkinId then Config.Colors.BgCardHover else Config.Colors.BgCard
+			card.BorderSizePixel = 0
+			card.Text = ""
+			makeCorner(card, 10)
+			local stCol = if equipped then Config.Colors.TeamA elseif skinId == selectedSkinId then Config.Colors.Gold else rarityCol
+			makeStroke(card, stCol, if equipped or skinId == selectedSkinId then 2.2 else 1.2)
+			card.Parent = weaponGrid
 
-		local card = Instance.new("TextButton")
-		card.Name = wId
-		card.Size = UDim2.fromOffset(156, 86)
-		card.BackgroundColor3 = if wId == selectedWeaponId then Config.Colors.BgCardHover else Config.Colors.BgCard
-		card.BorderSizePixel = 0
-		card.Text = ""
-		makeCorner(card, 8)
-		local stCol = if equipped then Config.Colors.TeamA elseif wId == selectedWeaponId then Config.Colors.Gold else Color3.fromRGB(58, 68, 88)
-		makeStroke(card, stCol, if equipped or wId == selectedWeaponId then 2 else 1)
-		card.Parent = weaponGrid
+			-- 3-band live skin preview swatch (Primary / Secondary / Accent)
+			local sw1 = Instance.new("Frame")
+			sw1.Size = UDim2.new(0.45, -6, 0, 12)
+			sw1.Position = UDim2.fromOffset(8, 8)
+			sw1.BackgroundColor3 = skin.PrimaryColor
+			sw1.BorderSizePixel = 0
+			makeCorner(sw1, 4)
+			sw1.Parent = card
 
-		local swatch = Instance.new("Frame")
-		swatch.Size = UDim2.new(1, -16, 0, 6)
-		swatch.Position = UDim2.fromOffset(8, 8)
-		swatch.BackgroundColor3 = spec.AccentColor
-		swatch.BorderSizePixel = 0
-		makeCorner(swatch, 3)
-		swatch.Parent = card
+			local sw2 = Instance.new("Frame")
+			sw2.Size = UDim2.new(0.25, -4, 0, 12)
+			sw2.Position = UDim2.new(0.45, 4, 0, 8)
+			sw2.BackgroundColor3 = skin.SecondaryColor
+			sw2.BorderSizePixel = 0
+			makeCorner(sw2, 4)
+			sw2.Parent = card
 
-		local nameLbl = Instance.new("TextLabel")
-		nameLbl.Size = UDim2.new(1, -14, 0, 26)
-		nameLbl.Position = UDim2.fromOffset(7, 20)
-		nameLbl.BackgroundTransparency = 1
-		nameLbl.Font = Enum.Font.GothamBlack
-		nameLbl.Text = spec.Name
-		nameLbl.TextColor3 = Config.Colors.TextPrimary
-		nameLbl.TextSize = 15
-		nameLbl.TextXAlignment = Enum.TextXAlignment.Left
-		nameLbl.Parent = card
+			local sw3 = Instance.new("Frame")
+			sw3.Size = UDim2.new(0.30, -10, 0, 12)
+			sw3.Position = UDim2.new(0.70, 2, 0, 8)
+			sw3.BackgroundColor3 = skin.AccentColor
+			sw3.BorderSizePixel = 0
+			makeCorner(sw3, 4)
+			sw3.Parent = card
 
-		local priceLbl = Instance.new("TextLabel")
-		priceLbl.Size = UDim2.new(1, -14, 0, 22)
-		priceLbl.Position = UDim2.fromOffset(7, 54)
-		priceLbl.BackgroundTransparency = 1
-		priceLbl.Font = Enum.Font.GothamBold
-		priceLbl.TextSize = 13
-		priceLbl.TextXAlignment = Enum.TextXAlignment.Left
-		if equipped then
-			priceLbl.Text = "✔ 已裝備"
-			priceLbl.TextColor3 = Config.Colors.TeamA
-		elseif owned then
-			priceLbl.Text = "已解鎖"
-			priceLbl.TextColor3 = Config.Colors.Success
-		else
-			priceLbl.Text = "🗝️ " .. tostring(spec.Cost) .. " Keys"
-			priceLbl.TextColor3 = Config.Colors.Gold
+			local nameLbl = Instance.new("TextLabel")
+			nameLbl.Size = UDim2.new(1, -14, 0, 24)
+			nameLbl.Position = UDim2.fromOffset(7, 26)
+			nameLbl.BackgroundTransparency = 1
+			nameLbl.Font = Enum.Font.GothamBlack
+			nameLbl.Text = skin.Name
+			nameLbl.TextColor3 = Config.Colors.TextPrimary
+			nameLbl.TextSize = 14
+			nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+			nameLbl.Parent = card
+
+			local priceLbl = Instance.new("TextLabel")
+			priceLbl.Size = UDim2.new(1, -14, 0, 20)
+			priceLbl.Position = UDim2.fromOffset(7, 56)
+			priceLbl.BackgroundTransparency = 1
+			priceLbl.Font = Enum.Font.GothamBold
+			priceLbl.TextSize = 12
+			priceLbl.TextXAlignment = Enum.TextXAlignment.Left
+			if equipped then
+				priceLbl.Text = "✔ 使用中"
+				priceLbl.TextColor3 = Config.Colors.TeamA
+			elseif owned then
+				priceLbl.Text = string.upper(skin.Rarity) .. " • 已擁有"
+				priceLbl.TextColor3 = rarityCol
+			else
+				priceLbl.Text = "🗝️ " .. tostring(skin.Cost) .. " • " .. string.upper(skin.Rarity)
+				priceLbl.TextColor3 = Config.Colors.Gold
+			end
+			priceLbl.Parent = card
+
+			card.MouseButton1Click:Connect(function()
+				if deps.SoundController then deps.SoundController.Play("UIClick") end
+				selectedSkinId = skinId
+				rebuildWeaponGrid()
+				refreshDetailPane()
+			end)
 		end
-		priceLbl.Parent = card
+	else
+		weaponGrid.CanvasSize = UDim2.fromOffset(0, 420)
+		local list = (WeaponsData.BySlot :: any)[currentTab] or {}
+		for _, wId in ipairs(list) do
+			local spec = WeaponsData.Get(wId)
+			if not spec then continue end
 
-		card.MouseButton1Click:Connect(function()
-			selectedWeaponId = wId
-			rebuildWeaponGrid()
-			refreshDetailPane()
-		end)
+			local owned = playerProfile and playerProfile.UnlockedWeapons and playerProfile.UnlockedWeapons[wId] == true
+			local equipped = playerProfile and playerProfile.Loadout and playerProfile.Loadout[spec.Slot] == wId
+
+			local card = Instance.new("TextButton")
+			card.Name = wId
+			card.Size = UDim2.fromOffset(156, 86)
+			card.BackgroundColor3 = if wId == selectedWeaponId then Config.Colors.BgCardHover else Config.Colors.BgCard
+			card.BorderSizePixel = 0
+			card.Text = ""
+			makeCorner(card, 10)
+			local stCol = if equipped then Config.Colors.TeamA elseif wId == selectedWeaponId then Config.Colors.Gold else Color3.fromRGB(58, 68, 88)
+			makeStroke(card, stCol, if equipped or wId == selectedWeaponId then 2.2 else 1.2)
+			card.Parent = weaponGrid
+
+			local swatch = Instance.new("Frame")
+			swatch.Size = UDim2.new(1, -16, 0, 7)
+			swatch.Position = UDim2.fromOffset(8, 8)
+			swatch.BackgroundColor3 = spec.AccentColor
+			swatch.BorderSizePixel = 0
+			makeCorner(swatch, 3)
+			swatch.Parent = card
+
+			local nameLbl = Instance.new("TextLabel")
+			nameLbl.Size = UDim2.new(1, -14, 0, 26)
+			nameLbl.Position = UDim2.fromOffset(7, 22)
+			nameLbl.BackgroundTransparency = 1
+			nameLbl.Font = Enum.Font.GothamBlack
+			nameLbl.Text = spec.Name
+			nameLbl.TextColor3 = Config.Colors.TextPrimary
+			nameLbl.TextSize = 15
+			nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+			nameLbl.Parent = card
+
+			local priceLbl = Instance.new("TextLabel")
+			priceLbl.Size = UDim2.new(1, -14, 0, 22)
+			priceLbl.Position = UDim2.fromOffset(7, 54)
+			priceLbl.BackgroundTransparency = 1
+			priceLbl.Font = Enum.Font.GothamBold
+			priceLbl.TextSize = 13
+			priceLbl.TextXAlignment = Enum.TextXAlignment.Left
+			if equipped then
+				priceLbl.Text = "✔ 已裝備"
+				priceLbl.TextColor3 = Config.Colors.TeamA
+			elseif owned then
+				priceLbl.Text = "已解鎖"
+				priceLbl.TextColor3 = Config.Colors.Success
+			else
+				priceLbl.Text = "🗝️ " .. tostring(spec.Cost) .. " Keys"
+				priceLbl.TextColor3 = Config.Colors.Gold
+			end
+			priceLbl.Parent = card
+
+			card.MouseButton1Click:Connect(function()
+				if deps.SoundController then deps.SoundController.Play("UIClick") end
+				selectedWeaponId = wId
+				rebuildWeaponGrid()
+				refreshDetailPane()
+			end)
+		end
 	end
 
 	for slotName, btn in pairs(tabButtons) do
 		local active = (slotName == currentTab)
-		btn.BackgroundColor3 = if active then Config.Colors.TeamA else Config.Colors.BgCard
-		btn.TextColor3 = if active then Config.Colors.BgDark else Config.Colors.TextPrimary
+		if slotName == "Skins" then
+			btn.BackgroundColor3 = if active then Color3.fromRGB(190, 88, 255) else Color3.fromRGB(40, 26, 62)
+			btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+		else
+			btn.BackgroundColor3 = if active then Config.Colors.TeamA else Config.Colors.BgCard
+			btn.TextColor3 = if active then Config.Colors.BgDark else Config.Colors.TextPrimary
+		end
 	end
 end
 
@@ -5819,27 +6498,30 @@ local function buildShopUI(parent: ScreenGui)
 		MenuController.SetShopOpen(false, false)
 	end)
 
-	-- 4 Category Tabs
-	local slots = { "Primary", "Secondary", "Melee", "Utility" }
+	-- 5 Category Tabs (Primary, Secondary, Melee, Utility, Skins)
+	local slots = { "Primary", "Secondary", "Melee", "Utility", "Skins" }
 	for i, slotName in ipairs(slots) do
 		local tb = Instance.new("TextButton")
-		tb.Size = UDim2.fromOffset(122, 34)
-		tb.Position = UDim2.fromOffset(22 + (i - 1) * 130, 60)
-		tb.BackgroundColor3 = Config.Colors.BgCard
-		tb.Font = Enum.Font.GothamBold
-		tb.Text = string.upper(slotName)
+		tb.Size = UDim2.fromOffset(100, 34)
+		tb.Position = UDim2.fromOffset(22 + (i - 1) * 104, 60)
+		tb.BackgroundColor3 = if slotName == "Skins" then Color3.fromRGB(40, 26, 62) else Config.Colors.BgCard
+		tb.Font = Enum.Font.GothamBlack
+		tb.Text = if slotName == "Skins" then "✨ SKINS" else string.upper(slotName)
 		tb.TextColor3 = Config.Colors.TextPrimary
-		tb.TextSize = 14
+		tb.TextSize = 13
 		tb.BorderSizePixel = 0
 		makeCorner(tb, 8)
 		tb.Parent = shopFrame
 		tabButtons[slotName] = tb
 
 		tb.MouseButton1Click:Connect(function()
+			if deps.SoundController then deps.SoundController.Play("UIClick") end
 			currentTab = slotName
-			local list = (WeaponsData.BySlot :: any)[slotName]
-			if list and list[1] then
-				selectedWeaponId = list[1]
+			if slotName ~= "Skins" then
+				local list = (WeaponsData.BySlot :: any)[slotName]
+				if list and list[1] then
+					selectedWeaponId = list[1]
+				end
 			end
 			rebuildWeaponGrid()
 			refreshDetailPane()
@@ -5952,8 +6634,37 @@ local function buildShopUI(parent: ScreenGui)
 	actionBtn.Parent = detailPane
 
 	actionBtn.MouseButton1Click:Connect(function()
+		if not playerProfile then return end
+		if currentTab == "Skins" then
+			local skin = SkinsData.Get(selectedSkinId)
+			if not skin then return end
+			local owned = playerProfile.UnlockedSkins and playerProfile.UnlockedSkins[skin.Id] == true
+			if owned then
+				playerProfile.EquippedSkin = skin.Id
+				Remotes.GetEvent("EquipSkin"):FireServer(skin.Id)
+				deps.WeaponController.SetSkin(skin.Id)
+				if deps.SoundController then deps.SoundController.Play("UIClick") end
+				rebuildWeaponGrid()
+				refreshDetailPane()
+			else
+				local res = Remotes.GetFunction("BuySkin"):InvokeServer(skin.Id)
+				if type(res) == "table" then
+					if res.data then
+						MenuController.SyncPlayerData(res.data)
+					end
+					if deps.SoundController then
+						deps.SoundController.Play(if res.success then "UIBuy" else "UIClick")
+					end
+					if res.message then
+						MenuController.ShowAnnouncement(res.message, if res.success then Config.Colors.Success else Config.Colors.TeamB)
+					end
+				end
+			end
+			return
+		end
+
 		local spec = WeaponsData.Get(selectedWeaponId)
-		if not spec or not playerProfile then return end
+		if not spec then return end
 		local owned = playerProfile.UnlockedWeapons and playerProfile.UnlockedWeapons[spec.Id] == true
 
 		if owned then
@@ -5967,6 +6678,7 @@ local function buildShopUI(parent: ScreenGui)
 			playerProfile.Loadout = newLoadout
 			Remotes.GetEvent("SelectLoadout"):FireServer(newLoadout)
 			deps.WeaponController.SetLoadout(newLoadout)
+			if deps.SoundController then deps.SoundController.Play("UIClick") end
 			rebuildWeaponGrid()
 			refreshDetailPane()
 		else
@@ -5974,6 +6686,9 @@ local function buildShopUI(parent: ScreenGui)
 			if type(res) == "table" then
 				if res.data then
 					MenuController.SyncPlayerData(res.data)
+				end
+				if deps.SoundController then
+					deps.SoundController.Play(if res.success then "UIBuy" else "UIClick")
 				end
 				if res.message then
 					MenuController.ShowAnnouncement(res.message, if res.success then Config.Colors.Success else Config.Colors.TeamB)
@@ -6273,6 +6988,9 @@ function MenuController.SyncPlayerData(profile: any)
 		shopKeysLabel.Text = "🗝️ " .. tostring(profile.Keys or 0) .. " Keys"
 	end
 	deps.HUDController.UpdateProfileBar(profile)
+	if profile and profile.EquippedSkin then
+		deps.WeaponController.SetSkin(profile.EquippedSkin)
+	end
 	if profile and profile.Loadout then
 		deps.WeaponController.SetLoadout(profile.Loadout)
 	end
@@ -6335,6 +7053,7 @@ function MenuController.HandleMatchState(state: string, payload: any)
 		mapVoteFrame.Visible = false
 		MenuController.SetShopOpen(false, false)
 		deps.WeaponController.ResetAllAmmo()
+		if deps.SoundController then deps.SoundController.Play("RoundStart") end
 
 		roundBannerTitle.Text = "ROUND " .. tostring((payload and payload.Round) or 1)
 		roundBannerTitle.TextColor3 = Config.Colors.Gold
@@ -6351,9 +7070,11 @@ function MenuController.HandleMatchState(state: string, payload: any)
 		elseif winner == myTeam then
 			roundBannerTitle.Text = "ROUND WON"
 			roundBannerTitle.TextColor3 = Config.Colors.TeamA
+			if deps.SoundController then deps.SoundController.Play("RoundWin") end
 		else
 			roundBannerTitle.Text = "ROUND LOST"
 			roundBannerTitle.TextColor3 = Config.Colors.TeamB
+			if deps.SoundController then deps.SoundController.Play("RoundLose") end
 		end
 		roundBannerSub.Text = string.format("目前比數  %d  -  %d  (先贏 5 回合獲勝)", payload.ScoreA or 0, payload.ScoreB or 0)
 		roundBanner.Visible = true
@@ -6364,6 +7085,9 @@ function MenuController.HandleMatchState(state: string, payload: any)
 		summaryFrame.Visible = true
 
 		local won = payload and payload.Won == true
+		if deps.SoundController then
+			deps.SoundController.Play(if won then "RoundWin" else "RoundLose")
+		end
 		summaryTitle.Text = if won then "🏆 VICTORY" else "DEFEAT"
 		summaryTitle.TextColor3 = if won then Config.Colors.TeamA else Config.Colors.TeamB
 		summaryScore.Text = string.format("%d   -   %d", payload.ScoreA or 0, payload.ScoreB or 0)
@@ -6417,15 +7141,40 @@ function MenuController.Init(menuDeps: MenuDeps)
 
 	deps.HUDController.SetOpenShopCallback(function()
 		if currentMatchState == "LOBBY" then
+			if not isShopOpen and currentTab == "Skins" then
+				currentTab = "Primary"
+			end
 			MenuController.SetShopOpen(not isShopOpen, false)
 		end
 	end)
 
-	-- Toggle Shop with B key (only in Lobby)
+	deps.HUDController.SetOpenSkinsCallback(function()
+		if currentMatchState == "LOBBY" then
+			if isShopOpen and currentTab == "Skins" then
+				MenuController.SetShopOpen(false, false)
+			else
+				currentTab = "Skins"
+				MenuController.SetShopOpen(true, false)
+			end
+		end
+	end)
+
+	-- Toggle Armory with B key, Skins with K key (only in Lobby)
 	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
 		if gameProcessed then return end
-		if input.KeyCode == Enum.KeyCode.B and currentMatchState == "LOBBY" and not isMapVoteOpen and not isSummaryOpen and not isPreRoundSelect then
-			MenuController.SetShopOpen(not isShopOpen, false)
+		if currentMatchState == "LOBBY" and not isMapVoteOpen and not isSummaryOpen and not isPreRoundSelect then
+			if input.KeyCode == Enum.KeyCode.B then
+				if deps.SoundController then deps.SoundController.Play("UIClick") end
+				MenuController.SetShopOpen(not isShopOpen, false)
+			elseif input.KeyCode == Enum.KeyCode.K then
+				if deps.SoundController then deps.SoundController.Play("UIClick") end
+				if isShopOpen and currentTab == "Skins" then
+					MenuController.SetShopOpen(false, false)
+				else
+					currentTab = "Skins"
+					MenuController.SetShopOpen(true, false)
+				end
+			end
 		end
 	end)
 
@@ -6438,7 +7187,7 @@ return MenuController
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="23">
+        <Item class="ModuleScript" referent="25">
           <Properties>
             <string name="Name">MovementController</string>
             <string name="Source"><![CDATA[--!strict
@@ -6457,6 +7206,7 @@ local MovementController = {}
 
 local localPlayer = Players.LocalPlayer
 local camera = workspace.CurrentCamera
+local soundCtrl: any = nil
 
 -- State
 local isMenuOpen = false
@@ -6580,6 +7330,7 @@ function MovementController.TriggerScytheDash()
 	hasAirMomentum = true
 	airMomentum = Vector3.new(dashVelocity.X, 0, dashVelocity.Z) * 0.75
 	spawnAirRing(root.Position, Color3.fromRGB(175, 75, 255))
+	if soundCtrl then soundCtrl.Play("Dash") end
 end
 
 function MovementController.GetCurrentSpeed(): number
@@ -6612,6 +7363,7 @@ local function startCrouchOrSlide()
 		slideCooldownEnd = now + Config.Movement.SlideCooldown
 		slideDir = if hum.MoveDirection.Magnitude > 0.1 then hum.MoveDirection.Unit else horizVel.Unit
 		slideCurrentSpeed = math.max(Config.Movement.SlideStartSpeed, speed)
+		if soundCtrl then soundCtrl.Play("Slide") end
 	else
 		isCrouching = true
 	end
@@ -6638,6 +7390,7 @@ local function handleJumpRequest()
 		root.AssemblyLinearVelocity = Vector3.new(airMomentum.X, jumpVel, airMomentum.Z)
 		hum:ChangeState(Enum.HumanoidStateType.Jumping)
 		spawnAirRing(root.Position, Config.Colors.TeamA)
+		if soundCtrl then soundCtrl.Play("DoubleJump", 0.75) end
 		return
 	end
 
@@ -6653,10 +7406,12 @@ local function handleJumpRequest()
 		airMomentum = horiz
 		hasAirMomentum = horiz.Magnitude > Config.Movement.BaseWalkSpeed
 		spawnAirRing(root.Position, Config.Colors.Gold)
+		if soundCtrl then soundCtrl.Play("DoubleJump") end
 	end
 end
 
-function MovementController.Init()
+function MovementController.Init(soundController: any?)
+	soundCtrl = soundController
 	localPlayer.CharacterAdded:Connect(function()
 		resetMovementState()
 	end)
@@ -6807,7 +7562,102 @@ return MovementController
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="24">
+        <Item class="ModuleScript" referent="26">
+          <Properties>
+            <string name="Name">SoundController</string>
+            <string name="Source"><![CDATA[--!strict
+-- RIVALS Client Sound Controller: 2D crisp FPS audio & 3D spatial sound effects with pitch variation
+
+local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SoundData = require(Shared:WaitForChild("SoundData"))
+
+local SoundController = {}
+
+local sfxFolder: Folder? = nil
+local masterVolume = 1.0
+
+function SoundController.Init()
+	local existing = SoundService:FindFirstChild("RIVALS_SFX")
+	if existing and existing:IsA("Folder") then
+		sfxFolder = existing
+	else
+		local f = Instance.new("Folder")
+		f.Name = "RIVALS_SFX"
+		f.Parent = SoundService
+		sfxFolder = f
+	end
+end
+
+local function createSound(profile: SoundData.SoundProfile, volumeScale: number?): Sound
+	local s = Instance.new("Sound")
+	s.SoundId = profile.Id
+	s.Volume = profile.Volume * (volumeScale or 1) * masterVolume
+	local jitter = profile.PitchJitter or 0
+	local offset = if jitter > 0 then (math.random() * 2 - 1) * jitter else 0
+	s.PlaybackSpeed = math.max(0.25, profile.Pitch + offset)
+	s.RollOffMode = Enum.RollOffMode.InverseTapered
+	s.RollOffMinDistance = 12
+	s.RollOffMaxDistance = 140
+	return s
+end
+
+-- Play 2D crisp local sound (hitmarkers, own gunshots, UI, reloads, movement)
+function SoundController.Play(effectKey: string, volumeScale: number?)
+	local profile = SoundData.Effects[effectKey]
+	if not profile then return end
+	if not sfxFolder then
+		SoundController.Init()
+	end
+	pcall(function()
+		local s = createSound(profile, volumeScale)
+		s.Parent = sfxFolder or SoundService
+		s:Play()
+		Debris:AddItem(s, 3.0)
+	end)
+end
+
+-- Play 3D positional sound in world space (explosions, enemy gunshots, deflects, horns)
+function SoundController.PlayAt(effectKey: string, position: Vector3, volumeScale: number?)
+	local profile = SoundData.Effects[effectKey]
+	if not profile then return end
+	pcall(function()
+		local anchor = Instance.new("Part")
+		anchor.Name = "SFXAnchor"
+		anchor.Size = Vector3.new(0.2, 0.2, 0.2)
+		anchor.CFrame = CFrame.new(position)
+		anchor.Anchored = true
+		anchor.CanCollide = false
+		anchor.CanQuery = false
+		anchor.CanTouch = false
+		anchor.Transparency = 1
+		anchor.Parent = workspace
+
+		local s = createSound(profile, volumeScale)
+		s.Parent = anchor
+		s:Play()
+		Debris:AddItem(anchor, 3.0)
+	end)
+end
+
+function SoundController.PlayWeaponFire(weaponId: string, volumeScale: number?)
+	local key = SoundData.GetWeaponFireKey(weaponId)
+	SoundController.Play(key, volumeScale)
+end
+
+function SoundController.PlayWeaponFireAt(weaponId: string, position: Vector3, volumeScale: number?)
+	local key = SoundData.GetWeaponFireKey(weaponId)
+	SoundController.PlayAt(key, position, volumeScale)
+end
+
+return SoundController
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="27">
           <Properties>
             <string name="Name">WeaponController</string>
             <string name="Source"><![CDATA[--!strict
@@ -6821,6 +7671,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local WeaponsData = require(Shared:WaitForChild("WeaponsData"))
+local SkinsData = require(Shared:WaitForChild("SkinsData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local WeaponController = {}
@@ -6828,18 +7679,20 @@ local WeaponController = {}
 type WeaponDeps = {
 	MovementController: any,
 	HUDController: any,
+	SoundController: any?,
 }
 
 local deps: WeaponDeps
 local localPlayer = Players.LocalPlayer
 
--- Loadout & Ammo State
+-- Loadout, Skin & Ammo State
 local currentLoadout = {
 	Primary = Config.DefaultLoadout.Primary,
 	Secondary = Config.DefaultLoadout.Secondary,
 	Melee = Config.DefaultLoadout.Melee,
 	Utility = Config.DefaultLoadout.Utility,
 }
+local currentSkinId = "CyberCyan"
 local activeSlot = 1
 local isMenuOpen = false
 
@@ -6857,12 +7710,23 @@ local lastFireTimes: { [string]: number } = {}
 local bowChargeStart: number? = nil
 local grenadeCookStart: number? = nil
 local minigunSpin = 0
+local minigunBarrelAngle = 0
 local minigunSlowApplied = false
 local isDeflecting = false
 local medkitHealing = false
 
 -- ViewModel & animation offsets
+type VMSubPart = {
+	Part: BasePart,
+	Offset: CFrame,
+	Role: string, -- "Primary" | "Secondary" | "Accent" | "Hand" | "Muzzle" | "Barrel"
+	SpinOffset: Vector3?,
+}
 local viewModel: Model? = nil
+local vmParts: { VMSubPart } = {}
+local muzzleFlashPart: BasePart? = nil
+local muzzleLight: PointLight? = nil
+local muzzleFlashUntil = 0
 local recoilOffset = Vector3.zero
 local recoilPitch = 0
 local swingProgress = 0
@@ -6919,60 +7783,252 @@ function WeaponController.ResetAllAmmo()
 	end
 end
 
--- Build a sleek procedural ViewModel distinct per weapon
+local function getCurrentSkin(): SkinsData.SkinSpec
+	return SkinsData.Get(currentSkinId) or SkinsData.Skins.Default
+end
+
+local function triggerMuzzleFlash()
+	muzzleFlashUntil = os.clock() + 0.045
+	if muzzleFlashPart then
+		muzzleFlashPart.Transparency = 0.1
+	end
+	if muzzleLight then
+		muzzleLight.Enabled = true
+	end
+end
+
+-- Build a detailed multi-part procedural 3D ViewModel per weapon with active Skin wrap
 local function rebuildViewModel(spec: WeaponsData.WeaponSpec)
 	if viewModel then
 		viewModel:Destroy()
 		viewModel = nil
 	end
+	table.clear(vmParts)
+	muzzleFlashPart = nil
+	muzzleLight = nil
 
 	local cam = workspace.CurrentCamera
 	if not cam then return end
 
+	local skin = getCurrentSkin()
+	local useSkin = (skin.Id ~= "Default")
+	local colPrimary = if useSkin then skin.PrimaryColor else spec.Color
+	local colSecondary = if useSkin then skin.SecondaryColor else Color3.fromRGB(26, 30, 38)
+	local colAccent = if useSkin then skin.AccentColor else spec.AccentColor
+	local matPrimary = if useSkin then skin.Material else Enum.Material.SmoothPlastic
+	local matAccent = if useSkin then skin.AccentMaterial else Enum.Material.Neon
+	local refl = if useSkin then skin.Reflectance else 0.08
+
 	local vm = Instance.new("Model")
 	vm.Name = "RIVALS_ViewModel"
 
-	local body = Instance.new("Part")
-	body.Name = "WeaponBody"
-	body.Size = spec.ModelSize
-	body.Color = spec.Color
-	body.Material = Enum.Material.SmoothPlastic
-	body.Anchored = true
-	body.CanCollide = false
-	body.CanQuery = false
-	body.CanTouch = false
-	body.CastShadow = false
-	body.Parent = vm
+	local function addPart(
+		name: string,
+		size: Vector3,
+		offset: CFrame,
+		role: string,
+		colorOverride: Color3?,
+		matOverride: Enum.Material?,
+		shape: Enum.PartType?,
+		spinOffset: Vector3?
+	): Part
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		if shape then
+			p.Shape = shape
+		end
+		if role == "Primary" then
+			p.Color = colorOverride or colPrimary
+			p.Material = matOverride or matPrimary
+			p.Reflectance = refl
+		elseif role == "Secondary" then
+			p.Color = colorOverride or colSecondary
+			p.Material = matOverride or Enum.Material.Metal
+			p.Reflectance = refl * 0.5
+		elseif role == "Accent" then
+			p.Color = colorOverride or colAccent
+			p.Material = matOverride or matAccent
+		elseif role == "Hand" then
+			p.Color = colorOverride or Color3.fromRGB(232, 194, 158)
+			p.Material = Enum.Material.SmoothPlastic
+		elseif role == "Muzzle" then
+			p.Color = colorOverride or Color3.fromRGB(255, 225, 110)
+			p.Material = Enum.Material.Neon
+			p.Transparency = 1
+		else
+			p.Color = colorOverride or colSecondary
+			p.Material = matOverride or Enum.Material.Metal
+			p.Reflectance = refl * 0.6
+		end
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Parent = vm
+		table.insert(vmParts, { Part = p, Offset = offset, Role = role, SpinOffset = spinOffset })
+		return p
+	end
 
-	-- Accent Neon Strip / Barrel detail
-	local accent = Instance.new("Part")
-	accent.Name = "Accent"
-	accent.Size = Vector3.new(spec.ModelSize.X * 1.06, spec.ModelSize.Y * 0.25, spec.ModelSize.Z * 0.65)
-	accent.Color = spec.AccentColor
-	accent.Material = Enum.Material.Neon
-	accent.Anchored = true
-	accent.CanCollide = false
-	accent.CanQuery = false
-	accent.CanTouch = false
-	accent.CastShadow = false
-	accent.Parent = vm
+	-- Invisible root pivot anchor
+	local rootAnchor = addPart("RootPivot", Vector3.new(0.1, 0.1, 0.1), CFrame.identity, "Secondary")
+	rootAnchor.Transparency = 1
 
-	-- Right Hand holding weapon
-	local hand = Instance.new("Part")
-	hand.Name = "RightHand"
-	hand.Size = Vector3.new(0.32, 0.32, 0.65)
-	hand.Color = Color3.fromRGB(225, 185, 150)
-	hand.Material = Enum.Material.SmoothPlastic
-	hand.Anchored = true
-	hand.CanCollide = false
-	hand.CanQuery = false
-	hand.CanTouch = false
-	hand.CastShadow = false
-	hand.Parent = vm
+	local id = spec.Id
+	local addMuzzleAt: Vector3? = nil
 
-	vm.PrimaryPart = body
+	if id == "Sniper" then
+		-- Receiver, long barrel, scope tube, glowing lenses, stock, bolt, bipod
+		addPart("Receiver", Vector3.new(0.32, 0.36, 1.5), CFrame.new(0, 0, 0), "Primary")
+		addPart("Stock", Vector3.new(0.28, 0.34, 1.0), CFrame.new(0, -0.04, 1.15), "Secondary")
+		addPart("Barrel", Vector3.new(0.14, 0.14, 2.2), CFrame.new(0, 0.06, -1.75), "Secondary")
+		addPart("MuzzleBrake", Vector3.new(0.22, 0.22, 0.32), CFrame.new(0, 0.06, -2.9), "Accent")
+		addPart("ScopeTube", Vector3.new(0.22, 0.22, 1.15), CFrame.new(0, 0.34, -0.15) * CFrame.Angles(0, math.rad(90), 0), "Secondary", nil, nil, Enum.PartType.Cylinder)
+		addPart("ScopeLens", Vector3.new(0.18, 0.18, 0.08), CFrame.new(0, 0.34, -0.74), "Accent")
+		addPart("RailStripe", Vector3.new(0.34, 0.06, 1.35), CFrame.new(0, 0.12, -0.05), "Accent")
+		addPart("Mag", Vector3.new(0.22, 0.42, 0.38), CFrame.new(0, -0.34, -0.15), "Secondary")
+		addPart("Grip", Vector3.new(0.22, 0.44, 0.24), CFrame.new(0, -0.32, 0.55) * CFrame.Angles(math.rad(-20), 0, 0), "Secondary")
+		addMuzzleAt = Vector3.new(0, 0.06, -3.15)
+	elseif id == "Shotgun" then
+		addPart("Receiver", Vector3.new(0.34, 0.36, 1.25), CFrame.new(0, 0, 0.1), "Primary")
+		addPart("Stock", Vector3.new(0.28, 0.34, 0.9), CFrame.new(0, -0.08, 1.05) * CFrame.Angles(math.rad(-8), 0, 0), "Secondary")
+		addPart("BarrelTop", Vector3.new(0.18, 0.18, 1.55), CFrame.new(0, 0.10, -1.2), "Secondary")
+		addPart("TubeBottom", Vector3.new(0.14, 0.14, 1.35), CFrame.new(0, -0.06, -1.1), "Secondary")
+		addPart("Pump", Vector3.new(0.30, 0.26, 0.72), CFrame.new(0, -0.08, -1.05), "Primary")
+		addPart("NeonStrip", Vector3.new(0.36, 0.06, 0.9), CFrame.new(0, 0.12, 0.05), "Accent")
+		addPart("Grip", Vector3.new(0.22, 0.42, 0.24), CFrame.new(0, -0.30, 0.55) * CFrame.Angles(math.rad(-22), 0, 0), "Secondary")
+		addMuzzleAt = Vector3.new(0, 0.10, -2.05)
+	elseif id == "Minigun" then
+		addPart("MotorHousing", Vector3.new(0.68, 0.62, 1.15), CFrame.new(0, -0.1, 0.2), "Primary")
+		addPart("AmmoDrum", Vector3.new(0.62, 0.56, 0.62), CFrame.new(-0.25, -0.45, 0.1), "Secondary")
+		addPart("CarryHandle", Vector3.new(0.12, 0.12, 0.85), CFrame.new(0, 0.38, 0.15), "Accent")
+		-- 3 spinning barrels
+		for i = 0, 2 do
+			local ang = math.rad(i * 120)
+			local ox, oy = math.cos(ang) * 0.17, math.sin(ang) * 0.17
+			addPart("Barrel_" .. i, Vector3.new(0.12, 0.12, 1.95), CFrame.new(ox, -0.08 + oy, -1.3), "Barrel", nil, Enum.Material.Metal, nil, Vector3.new(ox, oy, -1.3))
+		end
+		addPart("BarrelClamp", Vector3.new(0.48, 0.48, 0.14), CFrame.new(0, -0.08, -1.85), "Accent")
+		addMuzzleAt = Vector3.new(0, -0.08, -2.38)
+	elseif id == "AssaultRifle" or id == "BurstRifle" or id == "PaintballGun" then
+		addPart("Receiver", Vector3.new(0.32, 0.36, 1.35), CFrame.new(0, 0, 0), "Primary")
+		addPart("Handguard", Vector3.new(0.30, 0.30, 0.85), CFrame.new(0, 0.02, -0.95), "Primary")
+		addPart("Barrel", Vector3.new(0.14, 0.14, 0.75), CFrame.new(0, 0.05, -1.65), "Secondary")
+		addPart("MuzzleTip", Vector3.new(0.18, 0.18, 0.22), CFrame.new(0, 0.05, -2.05), "Accent")
+		addPart("Stock", Vector3.new(0.24, 0.32, 0.82), CFrame.new(0, -0.04, 1.0), "Secondary")
+		addPart("Mag", Vector3.new(0.20, 0.56, 0.28), CFrame.new(0, -0.40, -0.25) * CFrame.Angles(math.rad(12), 0, 0), "Secondary")
+		addPart("Grip", Vector3.new(0.20, 0.42, 0.22), CFrame.new(0, -0.32, 0.42) * CFrame.Angles(math.rad(-20), 0, 0), "Secondary")
+		-- Red-dot optic sight
+		addPart("OpticFrame", Vector3.new(0.24, 0.22, 0.34), CFrame.new(0, 0.28, 0.08), "Secondary")
+		addPart("OpticDot", Vector3.new(0.05, 0.05, 0.05), CFrame.new(0, 0.29, 0.08), "Accent")
+		addPart("SideStrip", Vector3.new(0.34, 0.06, 1.2), CFrame.new(0, 0.08, -0.25), "Accent")
+		if id == "PaintballGun" then
+			addPart("Hopper", Vector3.new(0.36, 0.36, 0.44), CFrame.new(0.16, 0.34, -0.35), "Accent", nil, nil, Enum.PartType.Ball)
+		end
+		addMuzzleAt = Vector3.new(0, 0.05, -2.25)
+	elseif id == "Handgun" or id == "Revolver" or id == "Uzi" or id == "FlareGun" then
+		local slideLen = if id == "Uzi" then 1.05 elseif id == "Revolver" then 0.95 else 0.88
+		addPart("Slide", Vector3.new(0.22, 0.24, slideLen), CFrame.new(0, 0.08, -0.15), "Primary")
+		addPart("Frame", Vector3.new(0.20, 0.16, slideLen * 0.82), CFrame.new(0, -0.06, -0.08), "Secondary")
+		addPart("Grip", Vector3.new(0.20, 0.46, 0.24), CFrame.new(0, -0.30, 0.20) * CFrame.Angles(math.rad(-18), 0, 0), "Secondary")
+		addPart("AccentRail", Vector3.new(0.24, 0.05, slideLen * 0.75), CFrame.new(0, 0.14, -0.15), "Accent")
+		if id == "Revolver" then
+			addPart("Cylinder", Vector3.new(0.28, 0.28, 0.28), CFrame.new(0, 0.04, 0.02), "Secondary", nil, Enum.Material.Metal, Enum.PartType.Cylinder)
+		elseif id == "Uzi" then
+			addPart("ExtMag", Vector3.new(0.15, 0.64, 0.18), CFrame.new(0, -0.45, 0.18), "Secondary")
+		end
+		addMuzzleAt = Vector3.new(0, 0.08, -0.15 - slideLen * 0.5 - 0.12)
+	elseif id == "Bow" then
+		addPart("Riser", Vector3.new(0.16, 0.55, 0.18), CFrame.new(-0.15, 0, -0.35), "Primary")
+		addPart("UpperLimb", Vector3.new(0.12, 0.85, 0.14), CFrame.new(-0.15, 0.62, -0.18) * CFrame.Angles(math.rad(-22), 0, 0), "Primary")
+		addPart("LowerLimb", Vector3.new(0.12, 0.85, 0.14), CFrame.new(-0.15, -0.62, -0.18) * CFrame.Angles(math.rad(22), 0, 0), "Primary")
+		addPart("BowString", Vector3.new(0.03, 1.85, 0.03), CFrame.new(-0.15, 0, 0.06), "Accent")
+		addPart("ArrowShaft", Vector3.new(0.05, 0.05, 1.45), CFrame.new(-0.12, 0.06, -0.45), "Secondary")
+		addPart("ArrowTip", Vector3.new(0.12, 0.12, 0.22), CFrame.new(-0.12, 0.06, -1.22), "Accent")
+	elseif id == "Daggers" then
+		addPart("BladeR", Vector3.new(0.08, 0.18, 0.95), CFrame.new(0.12, 0.05, -0.35), "Accent")
+		addPart("HiltR", Vector3.new(0.14, 0.14, 0.34), CFrame.new(0.12, 0.05, 0.28), "Primary")
+		addPart("BladeL", Vector3.new(0.08, 0.18, 0.95), CFrame.new(-1.35, 0.05, -0.25), "Accent")
+		addPart("HiltL", Vector3.new(0.14, 0.14, 0.34), CFrame.new(-1.35, 0.05, 0.38), "Primary")
+	elseif id == "Katana" then
+		addPart("Handle", Vector3.new(0.14, 0.16, 0.65), CFrame.new(0, -0.1, 0.45), "Secondary")
+		addPart("TsubaGuard", Vector3.new(0.32, 0.32, 0.08), CFrame.new(0, -0.1, 0.10), "Accent")
+		addPart("BladeCore", Vector3.new(0.06, 0.18, 2.25), CFrame.new(0, -0.06, -1.05), "Primary")
+		addPart("BladeEdge", Vector3.new(0.08, 0.06, 2.28), CFrame.new(0, 0.04, -1.06), "Accent")
+	elseif id == "Scythe" then
+		addPart("Pole", Vector3.new(0.14, 0.14, 2.55), CFrame.new(0, -0.15, -0.35), "Secondary")
+		addPart("ScytheBlade1", Vector3.new(1.05, 0.26, 0.12), CFrame.new(-0.48, 0.05, -1.55) * CFrame.Angles(0, math.rad(18), 0), "Primary")
+		addPart("ScytheEdge", Vector3.new(1.12, 0.10, 0.14), CFrame.new(-0.50, 0.16, -1.56) * CFrame.Angles(0, math.rad(18), 0), "Accent")
+	elseif id == "Chainsaw" then
+		addPart("EngineBody", Vector3.new(0.48, 0.44, 0.85), CFrame.new(0, -0.08, 0.25), "Primary")
+		addPart("TopBar", Vector3.new(0.46, 0.08, 0.10), CFrame.new(0, 0.22, 0.2), "Secondary")
+		addPart("GuideBar", Vector3.new(0.12, 0.32, 1.55), CFrame.new(0, -0.05, -0.92), "Secondary")
+		addPart("SawChain", Vector3.new(0.15, 0.36, 1.60), CFrame.new(0, -0.05, -0.92), "Accent")
+	elseif id == "Fists" then
+		addPart("RightGlove", Vector3.new(0.42, 0.42, 0.52), CFrame.new(0.08, -0.05, -0.15), "Primary")
+		addPart("RightKnuckle", Vector3.new(0.44, 0.12, 0.16), CFrame.new(0.08, 0.06, -0.38), "Accent")
+		addPart("LeftGlove", Vector3.new(0.42, 0.42, 0.52), CFrame.new(-1.55, -0.05, -0.05), "Primary")
+		addPart("LeftKnuckle", Vector3.new(0.44, 0.12, 0.16), CFrame.new(-1.55, 0.06, -0.28), "Accent")
+	elseif id == "Trowel" then
+		addPart("WoodGrip", Vector3.new(0.16, 0.16, 0.52), CFrame.new(0, -0.1, 0.28), "Secondary", Color3.fromRGB(130, 88, 52), Enum.Material.Wood)
+		addPart("Neck", Vector3.new(0.10, 0.10, 0.25), CFrame.new(0, -0.05, -0.08), "Secondary")
+		addPart("TrowelBlade", Vector3.new(0.48, 0.08, 0.72), CFrame.new(0, -0.04, -0.52), "Primary")
+		addPart("BladeTrim", Vector3.new(0.50, 0.09, 0.10), CFrame.new(0, -0.04, -0.84), "Accent")
+	elseif id == "Medkit" then
+		addPart("MedBox", Vector3.new(0.68, 0.52, 0.36), CFrame.new(0, -0.05, -0.15), "Primary", Color3.fromRGB(240, 244, 248))
+		addPart("CrossH", Vector3.new(0.32, 0.10, 0.38), CFrame.new(0, -0.05, -0.15), "Accent", Color3.fromRGB(255, 56, 72))
+		addPart("CrossV", Vector3.new(0.10, 0.32, 0.38), CFrame.new(0, -0.05, -0.15), "Accent", Color3.fromRGB(255, 56, 72))
+	elseif id == "Satchel" then
+		addPart("C4Pack", Vector3.new(0.56, 0.24, 0.44), CFrame.new(0, -0.08, -0.15), "Primary")
+		addPart("C4Led", Vector3.new(0.12, 0.08, 0.12), CFrame.new(0.12, 0.06, -0.15), "Accent", Color3.fromRGB(255, 45, 55))
+	elseif id == "WarHorn" then
+		addPart("HornBase", Vector3.new(0.24, 0.24, 0.55), CFrame.new(0, -0.05, 0.1), "Primary")
+		addPart("HornBell", Vector3.new(0.48, 0.48, 0.45), CFrame.new(0, 0.08, -0.35), "Accent")
+	else
+		-- Grenade / Flashbang / SmokeGrenade / Molotov
+		addPart("Canister", Vector3.new(0.36, 0.52, 0.36), CFrame.new(0, -0.04, -0.15), "Primary", nil, nil, Enum.PartType.Cylinder)
+		addPart("Band", Vector3.new(0.38, 0.12, 0.38), CFrame.new(0, 0.04, -0.15), "Accent")
+		addPart("Cap", Vector3.new(0.18, 0.14, 0.18), CFrame.new(0, 0.28, -0.15), "Secondary")
+	end
+
+	-- Right Hand + Tactical Sleeve (skip for dual-glove Fists)
+	if id ~= "Fists" then
+		addPart("RightHand", Vector3.new(0.30, 0.30, 0.52), CFrame.new(0.06, -0.34, 0.42), "Hand")
+		addPart("RightSleeve", Vector3.new(0.34, 0.34, 0.55), CFrame.new(0.10, -0.44, 0.90), "Secondary")
+		-- Support Left Hand for 2-handed rifles/shotgun/sniper/minigun
+		if id == "AssaultRifle" or id == "BurstRifle" or id == "Sniper" or id == "Shotgun" or id == "Minigun" or id == "PaintballGun" then
+			addPart("LeftHand", Vector3.new(0.28, 0.28, 0.48), CFrame.new(-0.22, -0.22, -0.82), "Hand")
+		end
+	end
+
+	-- Muzzle Flash Part + PointLight for firearms
+	if addMuzzleAt then
+		local mf = addPart("MuzzleFlash", Vector3.new(0.55, 0.55, 0.55), CFrame.new(addMuzzleAt), "Muzzle", Color3.fromRGB(255, 225, 110), Enum.Material.Neon, Enum.PartType.Ball)
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 200, 95)
+		light.Brightness = 3.5
+		light.Range = 12
+		light.Enabled = false
+		light.Parent = mf
+		muzzleFlashPart = mf
+		muzzleLight = light
+	end
+
+	vm.PrimaryPart = rootAnchor
 	vm.Parent = cam
 	viewModel = vm
+end
+
+function WeaponController.SetSkin(skinId: string)
+	if type(skinId) ~= "string" or not SkinsData.Get(skinId) then return end
+	if currentSkinId == skinId then return end
+	currentSkinId = skinId
+	local spec = getActiveSpec()
+	rebuildViewModel(spec)
+	if deps and deps.HUDController then
+		deps.HUDController.UpdateHotbar(currentLoadout, activeSlot, currentSkinId)
+	end
 end
 
 local function updateHUDForActiveWeapon()
@@ -6983,7 +8039,7 @@ local function updateHUDForActiveWeapon()
 		else nil
 
 	deps.HUDController.UpdateAmmo(spec.Name, ammo.Mag, ammo.Reserve, relProg)
-	deps.HUDController.UpdateHotbar(currentLoadout, activeSlot)
+	deps.HUDController.UpdateHotbar(currentLoadout, activeSlot, currentSkinId)
 	deps.MovementController.SetWeaponModifiers(spec.MoveSpeedMod, spec.DoubleJumps or 0)
 end
 
@@ -7005,6 +8061,9 @@ function WeaponController.EquipSlot(slotIndex: number)
 	local spec = getActiveSpec()
 	rebuildViewModel(spec)
 	updateHUDForActiveWeapon()
+	if deps.SoundController then
+		deps.SoundController.Play("Equip")
+	end
 	Remotes.GetEvent("EquipWeapon"):FireServer(slotIndex)
 end
 
@@ -7027,7 +8086,7 @@ function WeaponController.SetLoadout(loadout: { Primary: string, Secondary: stri
 	if getActiveWeaponId() ~= prevActiveId then
 		WeaponController.EquipSlot(activeSlot)
 	elseif deps and deps.HUDController then
-		deps.HUDController.UpdateHotbar(currentLoadout, activeSlot)
+		deps.HUDController.UpdateHotbar(currentLoadout, activeSlot, currentSkinId)
 	end
 end
 
@@ -7059,6 +8118,9 @@ local function startReload()
 	isReloading = true
 	reloadStartTime = os.clock()
 	reloadDuration = if ammo.Mag == 0 and spec.EmptyReloadTime then spec.EmptyReloadTime else spec.ReloadTime
+	if deps.SoundController then
+		deps.SoundController.Play("ReloadStart")
+	end
 
 	task.spawn(function()
 		local startId = spec.Id
@@ -7071,6 +8133,7 @@ local function startReload()
 				if not isReloading or getActiveWeaponId() ~= startId then break end
 				ammo.Mag += 1
 				ammo.Reserve -= 1
+				if deps.SoundController then deps.SoundController.Play("ReloadDone", 0.7) end
 				updateHUDForActiveWeapon()
 			end
 			isReloading = false
@@ -7083,6 +8146,7 @@ local function startReload()
 			ammo.Mag += take
 			ammo.Reserve -= take
 			isReloading = false
+			if deps.SoundController then deps.SoundController.Play("ReloadDone") end
 			updateHUDForActiveWeapon()
 		end
 	end)
@@ -7133,12 +8197,15 @@ local function fireSingleShot(spec: WeaponsData.WeaponSpec, chargeRatio: number?
 	local origin, dir = computeAimDirection(spec, extraSpread)
 	Remotes.GetEvent("FireWeapon"):FireServer(spec.Id, origin, dir, chargeRatio)
 
-	-- Recoil & ViewModel kick
+	-- Recoil, Muzzle Flash & Audio
 	if spec.ProjectileType == "Melee" then
 		swingProgress = 1.0
+		if deps.SoundController then deps.SoundController.Play("MeleeSwing") end
 	else
 		recoilOffset = Vector3.new(0, 0.08, 0.35)
 		recoilPitch = math.min(recoilPitch + 0.14, 0.45)
+		triggerMuzzleFlash()
+		if deps.SoundController then deps.SoundController.PlayWeaponFire(spec.Id) end
 	end
 
 	updateHUDForActiveWeapon()
@@ -7378,48 +8445,66 @@ local function spawnSphereBurst(pos: Vector3, radius: number, color: Color3, lif
 	end)
 end
 
-local function handleWeaponEffect(_shooterId: number, _weaponId: string, origin: Vector3, hitPos: Vector3, effectType: string, extra: any)
+local function handleWeaponEffect(shooterId: number, weaponId: string, origin: Vector3, hitPos: Vector3, effectType: string, extra: any)
 	local col = if type(extra) == "table" and typeof(extra.Color) == "Color3" then extra.Color else Config.Colors.TeamA
+
+	local isOtherShooter = (shooterId ~= localPlayer.UserId)
+	local sfx = deps and deps.SoundController
 
 	if effectType == "BulletTracer" then
 		spawnBeam(origin, hitPos, col, 0.12, 0.06)
+		if isOtherShooter and sfx then sfx.PlayWeaponFireAt(weaponId, origin, 0.75) end
 	elseif effectType == "ArrowTracer" or effectType == "DaggerTracer" then
 		spawnBeam(origin, hitPos, col, 0.18, 0.12)
+		if isOtherShooter and sfx then sfx.PlayWeaponFireAt(weaponId, origin, 0.7) end
 	elseif effectType == "MeleeSlash" then
 		spawnBeam(origin, hitPos, col, 0.25, 0.09)
+		if isOtherShooter and sfx then sfx.PlayAt("MeleeSwing", origin, 0.7) end
 	elseif effectType == "PaintballTracer" then
 		local randCol = Color3.fromHSV(math.random(), 0.9, 1)
 		spawnBeam(origin, hitPos, randCol, 0.22, 0.10)
 		spawnSphereBurst(hitPos, 1.5, randCol, 0.25)
+		if isOtherShooter and sfx then sfx.PlayWeaponFireAt(weaponId, origin, 0.7) end
 	elseif effectType == "FlareTracer" then
 		spawnBeam(origin, hitPos, Color3.fromRGB(255, 110, 30), 0.24, 0.14)
+		if isOtherShooter and sfx then sfx.PlayWeaponFireAt(weaponId, origin, 0.8) end
 	elseif effectType == "ShotgunBlast" and type(extra) == "table" and type(extra.Hits) == "table" then
 		for _, pt in ipairs(extra.Hits) do
 			if typeof(pt) == "Vector3" then
 				spawnBeam(origin, pt, col, 0.09, 0.07)
 			end
 		end
+		if isOtherShooter and sfx then sfx.PlayWeaponFireAt(weaponId, origin, 0.8) end
 	elseif effectType == "Explosion" then
 		local rad = if type(extra) == "table" and type(extra.Radius) == "number" then extra.Radius else 14
 		spawnSphereBurst(origin, rad, Color3.fromRGB(255, 130, 35), 0.35)
+		if sfx then sfx.PlayAt("Explosion", origin, 1.0) end
 	elseif effectType == "PaintBomb" then
 		spawnBeam(origin, hitPos, Color3.fromRGB(255, 70, 175), 0.3, 0.14)
 		spawnSphereBurst(hitPos, 12, Color3.fromRGB(255, 70, 175), 0.35)
+		if sfx then sfx.PlayAt("Explosion", hitPos, 0.65) end
 	elseif effectType == "Deflect" then
 		spawnBeam(origin, hitPos, Config.Colors.Gold, 0.28, 0.14)
 		spawnSphereBurst(origin, 4, Config.Colors.TeamA, 0.22)
+		if sfx then sfx.PlayAt("Deflect", origin, 1.0) end
 	elseif effectType == "DeflectStance" then
 		spawnSphereBurst(origin, 3.5, Config.Colors.TeamA, 0.25)
+		if sfx then sfx.PlayAt("Deflect", origin, 0.55) end
 	elseif effectType == "DashTrail" then
 		spawnBeam(origin, hitPos, Color3.fromRGB(175, 75, 255), 0.45, 0.22)
+		if isOtherShooter and sfx then sfx.PlayAt("Dash", origin, 0.75) end
 	elseif effectType == "ThrowArc" then
 		spawnBeam(origin, hitPos, col, 0.16, 0.18)
+		if sfx then sfx.PlayAt("MeleeSwing", origin, 0.55) end
 	elseif effectType == "HealEffect" then
 		spawnSphereBurst(origin, 5, Config.Colors.Success, 0.35)
+		if sfx then sfx.PlayAt("Heal", origin, 0.9) end
 	elseif effectType == "WarHorn" then
 		spawnSphereBurst(origin, 18, Config.Colors.Gold, 0.4)
+		if sfx then sfx.PlayAt("WarHorn", origin, 1.0) end
 	elseif effectType == "FlashBangPop" then
 		spawnSphereBurst(origin, 10, Color3.new(1, 1, 1), 0.25)
+		if sfx then sfx.PlayAt("Flashbang", origin, 0.9) end
 	end
 end
 
@@ -7603,28 +8688,29 @@ function WeaponController.Init(weaponDeps: WeaponDeps)
 			deps.HUDController.UpdateAbility(label, ratio)
 		end
 
-		-- Update First-Person ViewModel Transform
+		-- Update First-Person Multi-Part ViewModel Transform
 		if viewModel and viewModel.PrimaryPart then
-			-- Hide ViewModel while scoped in with Sniper
 			local hideVM = (spec.Id == "Sniper" and isRmbDown)
-			for _, p in ipairs(viewModel:GetDescendants()) do
-				if p:IsA("BasePart") then
-					p.Transparency = if hideVM then 1 else 0
-				end
+			local showMuzzle = (not hideVM) and (now < muzzleFlashUntil)
+			if muzzleLight then
+				muzzleLight.Enabled = showMuzzle
 			end
 
 			recoilOffset = recoilOffset:Lerp(Vector3.zero, math.min(1, dt * 14))
 			recoilPitch = recoilPitch + (0 - recoilPitch) * math.min(1, dt * 12)
 			swingProgress = math.max(0, swingProgress - dt * 4.5)
 			equipProgress = math.max(0, equipProgress - dt * 5.0)
+			if spec.Id == "Minigun" and minigunSpin > 0.01 then
+				minigunBarrelAngle += dt * (4 + minigunSpin * 26)
+			end
 
 			bobTimer += dt * (if speed > 3 then 9 else 2)
 			local bobX = math.cos(bobTimer) * (if speed > 3 then 0.04 else 0.008)
 			local bobY = math.abs(math.sin(bobTimer)) * (if speed > 3 then 0.04 else 0.008)
 
 			local baseOffset = if isRmbDown and spec.CanADS
-				then Vector3.new(0, -0.42, -1.35)
-				else Vector3.new(0.85, -0.68, -1.65)
+				then Vector3.new(0, -0.36, -1.25)
+				else Vector3.new(0.82, -0.66, -1.62)
 
 			local swingCF = CFrame.Angles(math.rad(-swingProgress * 55), math.rad(swingProgress * 35), 0)
 			local deflectCF = if isDeflecting then CFrame.new(-0.55, 0.25, 0.2) * CFrame.Angles(0, math.rad(75), math.rad(35)) else CFrame.identity
@@ -7639,16 +8725,32 @@ function WeaponController.Init(weaponDeps: WeaponDeps)
 				* swingCF
 				* CFrame.Angles(recoilPitch, 0, 0)
 
-			local body = viewModel.PrimaryPart
-			body.CFrame = bodyCF
+			local skin = getCurrentSkin()
+			local pulseAlpha = if skin.AnimatedPulse and skin.PulseColor then (math.sin(now * 3.5) * 0.5 + 0.5) else nil
 
-			local accent = viewModel:FindFirstChild("Accent")
-			if accent and accent:IsA("BasePart") then
-				accent.CFrame = bodyCF * CFrame.new(0, spec.ModelSize.Y * 0.35, -spec.ModelSize.Z * 0.08)
-			end
-			local hand = viewModel:FindFirstChild("RightHand")
-			if hand and hand:IsA("BasePart") then
-				hand.CFrame = bodyCF * CFrame.new(0.05, -spec.ModelSize.Y * 0.45, spec.ModelSize.Z * 0.25)
+			for _, item in ipairs(vmParts) do
+				local part = item.Part
+				if not part.Parent then continue end
+				if part.Name == "RootPivot" then
+					part.CFrame = bodyCF
+					part.Transparency = 1
+				elseif item.Role == "Muzzle" then
+					part.CFrame = bodyCF * item.Offset * CFrame.Angles(0, 0, now * 35)
+					part.Transparency = if showMuzzle then 0.1 else 1
+				elseif item.Role == "Barrel" and item.SpinOffset then
+					local so = item.SpinOffset
+					local cosA, sinA = math.cos(minigunBarrelAngle), math.sin(minigunBarrelAngle)
+					local rx = so.X * cosA - so.Y * sinA
+					local ry = so.X * sinA + so.Y * cosA
+					part.CFrame = bodyCF * CFrame.new(rx, -0.08 + ry, so.Z)
+					part.Transparency = if hideVM then 1 else 0
+				else
+					part.CFrame = bodyCF * item.Offset
+					part.Transparency = if hideVM then 1 else 0
+					if pulseAlpha and item.Role == "Accent" and skin.PulseColor then
+						part.Color = skin.AccentColor:Lerp(skin.PulseColor, pulseAlpha)
+					end
+				end
 			end
 		end
 	end)
@@ -7663,13 +8765,13 @@ return WeaponController
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="25">
+  <Item class="Workspace" referent="28">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="Gravity">196.2</float>
       <bool name="NeedsPivotMigration">false</bool>
     </Properties>
-    <Item class="Part" referent="26">
+    <Item class="Part" referent="29">
       <Properties>
         <string name="Name">LobbyBaseFloor</string>
         <bool name="Anchored">true</bool>
@@ -7699,7 +8801,7 @@ return WeaponController
         <token name="TopSurface">0</token>
       </Properties>
     </Item>
-    <Item class="SpawnLocation" referent="27">
+    <Item class="SpawnLocation" referent="30">
       <Properties>
         <string name="Name">LobbySpawn</string>
         <bool name="Anchored">true</bool>
