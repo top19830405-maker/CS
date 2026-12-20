@@ -13,7 +13,7 @@
           "Anchored": true,
           "CanCollide": true,
           "Size": [160, 2, 160],
-          "Position": [0, -1, 0],
+          "CFrame": [0, -1, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
           "Color": [0.141, 0.157, 0.204],
           "Material": "SmoothPlastic",
           "TopSurface": "Smooth",
@@ -26,7 +26,7 @@
           "Anchored": true,
           "CanCollide": true,
           "Size": [12, 1, 12],
-          "Position": [0, 0.5, 52],
+          "CFrame": [0, 0.5, 52, 1, 0, 0, 0, 1, 0, 0, 0, 1],
           "Transparency": 0.85,
           "Duration": 0,
           "Color": [0.0, 0.898, 1.0],
@@ -37,6 +37,7 @@
     "Lighting": {
       "$className": "Lighting",
       "$properties": {
+        "Technology": "ShadowMap",
         "ClockTime": 14,
         "Brightness": 2.2,
         "GlobalShadows": true,
