@@ -1,0 +1,893 @@
+--!strict
+-- Handles Weapon Shop & Loadout UI (B key / Pre-round LOADOUT_SELECT), Daily Tasks, Map Vote UI, Round Banners, Match Summary & Server Announcements
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local WeaponsData = require(Shared:WaitForChild("WeaponsData"))
+local MapsData = require(Shared:WaitForChild("MapsData"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+
+local MenuController = {}
+
+type MenuDeps = {
+	MovementController: any,
+	WeaponController: any,
+	HUDController: any,
+}
+
+local deps: MenuDeps
+local localPlayer = Players.LocalPlayer
+local menuGui: ScreenGui
+local modalBlocker: TextButton
+
+-- Shop & Loadout Panel
+local shopFrame: Frame
+local shopTitleLabel: TextLabel
+local shopKeysLabel: TextLabel
+local shopCountdownLabel: TextLabel
+local lockInBtn: TextButton
+local closeShopBtn: TextButton
+local tabButtons: { [string]: TextButton } = {}
+local weaponGrid: ScrollingFrame
+local detailTitle: TextLabel, detailDesc: TextLabel, detailSpecial: TextLabel
+local barDmg: Frame, barRate: Frame, barMob: Frame
+local actionBtn: TextButton
+local dailyTasksFrame: Frame
+
+-- Map Vote Panel
+local mapVoteFrame: Frame
+local mapVoteTimerLabel: TextLabel
+local mapCardButtons: { [string]: TextButton } = {}
+
+-- Round Banner & Match Summary
+local roundBanner: Frame
+local roundBannerTitle: TextLabel, roundBannerSub: TextLabel
+local summaryFrame: Frame
+local summaryTitle: TextLabel, summaryScore: TextLabel, summaryBody: TextLabel
+local announcementLabel: TextLabel
+
+-- State
+local playerProfile: any = nil
+local currentTab = "Primary"
+local selectedWeaponId = "AssaultRifle"
+local isShopOpen = false
+local isPreRoundSelect = false
+local isMapVoteOpen = false
+local isSummaryOpen = false
+local votedMapId: string? = nil
+local currentMatchState = "LOBBY"
+local countdownToken = 0
+
+local function makeCorner(parent: Instance, r: number)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, r)
+	c.Parent = parent
+end
+
+local function makeStroke(parent: Instance, col: Color3, thick: number): UIStroke
+	local s = Instance.new("UIStroke")
+	s.Color = col
+	s.Thickness = thick
+	s.Parent = parent
+	return s
+end
+
+local function refreshMouseLock()
+	local anyOpen = isShopOpen or isMapVoteOpen or isSummaryOpen
+	modalBlocker.Visible = anyOpen
+	UserInputService.MouseIconEnabled = anyOpen
+	deps.MovementController.SetMenuOpen(anyOpen)
+	deps.WeaponController.SetMenuOpen(anyOpen)
+end
+
+local function refreshDetailPane()
+	local spec = WeaponsData.Get(selectedWeaponId)
+	if not spec then return end
+
+	detailTitle.Text = spec.Name
+	detailDesc.Text = spec.Description
+	detailSpecial.Text = "★ 特色：" .. spec.StatsDisplay.Special
+	barDmg.Size = UDim2.fromScale(math.clamp(spec.StatsDisplay.Damage / 100, 0.05, 1), 1)
+	barRate.Size = UDim2.fromScale(math.clamp(spec.StatsDisplay.FireRate / 100, 0.05, 1), 1)
+	barMob.Size = UDim2.fromScale(math.clamp(spec.StatsDisplay.Mobility / 100, 0.05, 1), 1)
+
+	local owned = playerProfile and playerProfile.UnlockedWeapons and playerProfile.UnlockedWeapons[spec.Id] == true
+	local equipped = playerProfile and playerProfile.Loadout and playerProfile.Loadout[spec.Slot] == spec.Id
+
+	if equipped then
+		actionBtn.Text = "已裝備 (EQUIPPED)"
+		actionBtn.BackgroundColor3 = Color3.fromRGB(58, 68, 86)
+		actionBtn.TextColor3 = Config.Colors.TextMuted
+	elseif owned then
+		actionBtn.Text = "裝備此武器 (EQUIP)"
+		actionBtn.BackgroundColor3 = Config.Colors.TeamA
+		actionBtn.TextColor3 = Config.Colors.BgDark
+	else
+		actionBtn.Text = string.format("🗝️ 解鎖 (%d Keys)", spec.Cost)
+		actionBtn.BackgroundColor3 = Config.Colors.Gold
+		actionBtn.TextColor3 = Config.Colors.BgDark
+	end
+end
+
+local function refreshDailyTasks()
+	if not dailyTasksFrame or not playerProfile then return end
+	for _, ch in ipairs(dailyTasksFrame:GetChildren()) do
+		if ch:IsA("TextLabel") and ch.Name == "TaskRow" then
+			ch:Destroy()
+		end
+	end
+
+	for idx, taskDef in ipairs(Config.DailyTasks) do
+		local prog = (playerProfile.DailyProgress and playerProfile.DailyProgress[taskDef.Id]) or 0
+		local claimed = playerProfile.DailyClaimed and playerProfile.DailyClaimed[taskDef.Id] == true
+		local row = Instance.new("TextLabel")
+		row.Name = "TaskRow"
+		row.Size = UDim2.new(1, -12, 0, 22)
+		row.Position = UDim2.fromOffset(6, 24 + (idx - 1) * 24)
+		row.BackgroundTransparency = 1
+		row.Font = Enum.Font.GothamBold
+		row.TextSize = 12
+		row.TextXAlignment = Enum.TextXAlignment.Left
+		row.Text = string.format(
+			"%s %s (%d/%d) +%d Keys",
+			if claimed then "✅" else "▪",
+			taskDef.Title,
+			math.min(prog, taskDef.Goal),
+			taskDef.Goal,
+			taskDef.RewardKeys
+		)
+		row.TextColor3 = if claimed then Config.Colors.Success else Config.Colors.TextPrimary
+		row.Parent = dailyTasksFrame
+	end
+end
+
+local function rebuildWeaponGrid()
+	for _, ch in ipairs(weaponGrid:GetChildren()) do
+		if ch:IsA("TextButton") then ch:Destroy() end
+	end
+
+	local list = (WeaponsData.BySlot :: any)[currentTab] or {}
+	for _, wId in ipairs(list) do
+		local spec = WeaponsData.Get(wId)
+		if not spec then continue end
+
+		local owned = playerProfile and playerProfile.UnlockedWeapons and playerProfile.UnlockedWeapons[wId] == true
+		local equipped = playerProfile and playerProfile.Loadout and playerProfile.Loadout[spec.Slot] == wId
+
+		local card = Instance.new("TextButton")
+		card.Name = wId
+		card.Size = UDim2.fromOffset(156, 86)
+		card.BackgroundColor3 = if wId == selectedWeaponId then Config.Colors.BgCardHover else Config.Colors.BgCard
+		card.BorderSizePixel = 0
+		card.Text = ""
+		makeCorner(card, 8)
+		local stCol = if equipped then Config.Colors.TeamA elseif wId == selectedWeaponId then Config.Colors.Gold else Color3.fromRGB(58, 68, 88)
+		makeStroke(card, stCol, if equipped or wId == selectedWeaponId then 2 else 1)
+		card.Parent = weaponGrid
+
+		local swatch = Instance.new("Frame")
+		swatch.Size = UDim2.new(1, -16, 0, 6)
+		swatch.Position = UDim2.fromOffset(8, 8)
+		swatch.BackgroundColor3 = spec.AccentColor
+		swatch.BorderSizePixel = 0
+		makeCorner(swatch, 3)
+		swatch.Parent = card
+
+		local nameLbl = Instance.new("TextLabel")
+		nameLbl.Size = UDim2.new(1, -14, 0, 26)
+		nameLbl.Position = UDim2.fromOffset(7, 20)
+		nameLbl.BackgroundTransparency = 1
+		nameLbl.Font = Enum.Font.GothamBlack
+		nameLbl.Text = spec.Name
+		nameLbl.TextColor3 = Config.Colors.TextPrimary
+		nameLbl.TextSize = 15
+		nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+		nameLbl.Parent = card
+
+		local priceLbl = Instance.new("TextLabel")
+		priceLbl.Size = UDim2.new(1, -14, 0, 22)
+		priceLbl.Position = UDim2.fromOffset(7, 54)
+		priceLbl.BackgroundTransparency = 1
+		priceLbl.Font = Enum.Font.GothamBold
+		priceLbl.TextSize = 13
+		priceLbl.TextXAlignment = Enum.TextXAlignment.Left
+		if equipped then
+			priceLbl.Text = "✔ 已裝備"
+			priceLbl.TextColor3 = Config.Colors.TeamA
+		elseif owned then
+			priceLbl.Text = "已解鎖"
+			priceLbl.TextColor3 = Config.Colors.Success
+		else
+			priceLbl.Text = "🗝️ " .. tostring(spec.Cost) .. " Keys"
+			priceLbl.TextColor3 = Config.Colors.Gold
+		end
+		priceLbl.Parent = card
+
+		card.MouseButton1Click:Connect(function()
+			selectedWeaponId = wId
+			rebuildWeaponGrid()
+			refreshDetailPane()
+		end)
+	end
+
+	for slotName, btn in pairs(tabButtons) do
+		local active = (slotName == currentTab)
+		btn.BackgroundColor3 = if active then Config.Colors.TeamA else Config.Colors.BgCard
+		btn.TextColor3 = if active then Config.Colors.BgDark else Config.Colors.TextPrimary
+	end
+end
+
+local function buildShopUI(parent: ScreenGui)
+	shopFrame = Instance.new("Frame")
+	shopFrame.Name = "ShopLoadoutFrame"
+	shopFrame.Size = UDim2.fromOffset(820, 520)
+	shopFrame.Position = UDim2.fromScale(0.5, 0.5)
+	shopFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+	shopFrame.BackgroundColor3 = Config.Colors.BgDark
+	shopFrame.BackgroundTransparency = 0.06
+	shopFrame.BorderSizePixel = 0
+	shopFrame.Visible = false
+	shopFrame.ZIndex = 30
+	makeCorner(shopFrame, 14)
+	makeStroke(shopFrame, Config.Colors.TeamA, 2)
+	shopFrame.Parent = parent
+
+	-- Header
+	shopTitleLabel = Instance.new("TextLabel")
+	shopTitleLabel.Size = UDim2.fromOffset(360, 36)
+	shopTitleLabel.Position = UDim2.fromOffset(22, 14)
+	shopTitleLabel.BackgroundTransparency = 1
+	shopTitleLabel.Font = Enum.Font.GothamBlack
+	shopTitleLabel.Text = "WEAPONS & LOADOUT"
+	shopTitleLabel.TextColor3 = Config.Colors.TextPrimary
+	shopTitleLabel.TextSize = 24
+	shopTitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+	shopTitleLabel.Parent = shopFrame
+
+	shopKeysLabel = Instance.new("TextLabel")
+	shopKeysLabel.Size = UDim2.fromOffset(180, 32)
+	shopKeysLabel.Position = UDim2.new(1, -260, 0, 16)
+	shopKeysLabel.BackgroundTransparency = 1
+	shopKeysLabel.Font = Enum.Font.GothamBlack
+	shopKeysLabel.Text = "🗝️ 30 Keys"
+	shopKeysLabel.TextColor3 = Config.Colors.Gold
+	shopKeysLabel.TextSize = 20
+	shopKeysLabel.TextXAlignment = Enum.TextXAlignment.Right
+	shopKeysLabel.Parent = shopFrame
+
+	closeShopBtn = Instance.new("TextButton")
+	closeShopBtn.Size = UDim2.fromOffset(38, 34)
+	closeShopBtn.Position = UDim2.new(1, -54, 0, 15)
+	closeShopBtn.BackgroundColor3 = Config.Colors.TeamB
+	closeShopBtn.Font = Enum.Font.GothamBlack
+	closeShopBtn.Text = "X"
+	closeShopBtn.TextColor3 = Color3.new(1, 1, 1)
+	closeShopBtn.TextSize = 18
+	closeShopBtn.BorderSizePixel = 0
+	makeCorner(closeShopBtn, 8)
+	closeShopBtn.Parent = shopFrame
+	closeShopBtn.MouseButton1Click:Connect(function()
+		MenuController.SetShopOpen(false, false)
+	end)
+
+	-- 4 Category Tabs
+	local slots = { "Primary", "Secondary", "Melee", "Utility" }
+	for i, slotName in ipairs(slots) do
+		local tb = Instance.new("TextButton")
+		tb.Size = UDim2.fromOffset(122, 34)
+		tb.Position = UDim2.fromOffset(22 + (i - 1) * 130, 60)
+		tb.BackgroundColor3 = Config.Colors.BgCard
+		tb.Font = Enum.Font.GothamBold
+		tb.Text = string.upper(slotName)
+		tb.TextColor3 = Config.Colors.TextPrimary
+		tb.TextSize = 14
+		tb.BorderSizePixel = 0
+		makeCorner(tb, 8)
+		tb.Parent = shopFrame
+		tabButtons[slotName] = tb
+
+		tb.MouseButton1Click:Connect(function()
+			currentTab = slotName
+			local list = (WeaponsData.BySlot :: any)[slotName]
+			if list and list[1] then
+				selectedWeaponId = list[1]
+			end
+			rebuildWeaponGrid()
+			refreshDetailPane()
+		end)
+	end
+
+	-- Left Grid of Weapons
+	weaponGrid = Instance.new("ScrollingFrame")
+	weaponGrid.Size = UDim2.fromOffset(515, 395)
+	weaponGrid.Position = UDim2.fromOffset(22, 106)
+	weaponGrid.BackgroundTransparency = 1
+	weaponGrid.BorderSizePixel = 0
+	weaponGrid.ScrollBarThickness = 5
+	weaponGrid.CanvasSize = UDim2.fromOffset(0, 420)
+	weaponGrid.Parent = shopFrame
+
+	local gridLayout = Instance.new("UIGridLayout")
+	gridLayout.CellSize = UDim2.fromOffset(156, 86)
+	gridLayout.CellPadding = UDim2.fromOffset(12, 12)
+	gridLayout.Parent = weaponGrid
+
+	-- Right Detail Pane
+	local detailPane = Instance.new("Frame")
+	detailPane.Size = UDim2.fromOffset(252, 278)
+	detailPane.Position = UDim2.fromOffset(548, 106)
+	detailPane.BackgroundColor3 = Config.Colors.BgCard
+	detailPane.BorderSizePixel = 0
+	makeCorner(detailPane, 10)
+	makeStroke(detailPane, Color3.fromRGB(60, 72, 95), 1.5)
+	detailPane.Parent = shopFrame
+
+	detailTitle = Instance.new("TextLabel")
+	detailTitle.Size = UDim2.new(1, -20, 0, 30)
+	detailTitle.Position = UDim2.fromOffset(10, 10)
+	detailTitle.BackgroundTransparency = 1
+	detailTitle.Font = Enum.Font.GothamBlack
+	detailTitle.Text = "Assault Rifle"
+	detailTitle.TextColor3 = Config.Colors.TeamA
+	detailTitle.TextSize = 20
+	detailTitle.TextXAlignment = Enum.TextXAlignment.Left
+	detailTitle.Parent = detailPane
+
+	detailDesc = Instance.new("TextLabel")
+	detailDesc.Size = UDim2.new(1, -20, 0, 50)
+	detailDesc.Position = UDim2.fromOffset(10, 42)
+	detailDesc.BackgroundTransparency = 1
+	detailDesc.Font = Enum.Font.Gotham
+	detailDesc.Text = ""
+	detailDesc.TextColor3 = Config.Colors.TextMuted
+	detailDesc.TextSize = 13
+	detailDesc.TextWrapped = true
+	detailDesc.TextXAlignment = Enum.TextXAlignment.Left
+	detailDesc.TextYAlignment = Enum.TextYAlignment.Top
+	detailDesc.Parent = detailPane
+
+	detailSpecial = Instance.new("TextLabel")
+	detailSpecial.Size = UDim2.new(1, -20, 0, 22)
+	detailSpecial.Position = UDim2.fromOffset(10, 94)
+	detailSpecial.BackgroundTransparency = 1
+	detailSpecial.Font = Enum.Font.GothamBold
+	detailSpecial.Text = "★ 特色"
+	detailSpecial.TextColor3 = Config.Colors.Gold
+	detailSpecial.TextSize = 13
+	detailSpecial.TextXAlignment = Enum.TextXAlignment.Left
+	detailSpecial.Parent = detailPane
+
+	local function makeStatBar(labelText: string, yPos: number, col: Color3): Frame
+		local lbl = Instance.new("TextLabel")
+		lbl.Size = UDim2.fromOffset(75, 18)
+		lbl.Position = UDim2.fromOffset(10, yPos)
+		lbl.BackgroundTransparency = 1
+		lbl.Font = Enum.Font.GothamBold
+		lbl.Text = labelText
+		lbl.TextColor3 = Config.Colors.TextPrimary
+		lbl.TextSize = 12
+		lbl.TextXAlignment = Enum.TextXAlignment.Left
+		lbl.Parent = detailPane
+
+		local bg = Instance.new("Frame")
+		bg.Size = UDim2.fromOffset(145, 10)
+		bg.Position = UDim2.fromOffset(92, yPos + 4)
+		bg.BackgroundColor3 = Config.Colors.BgDark
+		bg.BorderSizePixel = 0
+		makeCorner(bg, 4)
+		bg.Parent = detailPane
+
+		local fill = Instance.new("Frame")
+		fill.Size = UDim2.fromScale(0.5, 1)
+		fill.BackgroundColor3 = col
+		fill.BorderSizePixel = 0
+		makeCorner(fill, 4)
+		fill.Parent = bg
+		return fill
+	end
+
+	barDmg = makeStatBar("DAMAGE", 126, Config.Colors.TeamB)
+	barRate = makeStatBar("FIRE RATE", 152, Config.Colors.Gold)
+	barMob = makeStatBar("MOBILITY", 178, Config.Colors.TeamA)
+
+	actionBtn = Instance.new("TextButton")
+	actionBtn.Size = UDim2.new(1, -20, 0, 42)
+	actionBtn.Position = UDim2.new(0, 10, 1, -54)
+	actionBtn.BackgroundColor3 = Config.Colors.TeamA
+	actionBtn.Font = Enum.Font.GothamBlack
+	actionBtn.Text = "EQUIP"
+	actionBtn.TextColor3 = Config.Colors.BgDark
+	actionBtn.TextSize = 16
+	actionBtn.BorderSizePixel = 0
+	makeCorner(actionBtn, 8)
+	actionBtn.Parent = detailPane
+
+	actionBtn.MouseButton1Click:Connect(function()
+		local spec = WeaponsData.Get(selectedWeaponId)
+		if not spec or not playerProfile then return end
+		local owned = playerProfile.UnlockedWeapons and playerProfile.UnlockedWeapons[spec.Id] == true
+
+		if owned then
+			local newLoadout = {
+				Primary = playerProfile.Loadout.Primary,
+				Secondary = playerProfile.Loadout.Secondary,
+				Melee = playerProfile.Loadout.Melee,
+				Utility = playerProfile.Loadout.Utility,
+			}
+			(newLoadout :: any)[spec.Slot] = spec.Id
+			playerProfile.Loadout = newLoadout
+			Remotes.GetEvent("SelectLoadout"):FireServer(newLoadout)
+			deps.WeaponController.SetLoadout(newLoadout)
+			rebuildWeaponGrid()
+			refreshDetailPane()
+		else
+			local res = Remotes.GetFunction("BuyWeapon"):InvokeServer(spec.Id)
+			if type(res) == "table" then
+				if res.data then
+					MenuController.SyncPlayerData(res.data)
+				end
+				if res.message then
+					MenuController.ShowAnnouncement(res.message, if res.success then Config.Colors.Success else Config.Colors.TeamB)
+				end
+			end
+		end
+	end)
+
+	-- Daily Tasks Panel (bottom-right of Shop)
+	dailyTasksFrame = Instance.new("Frame")
+	dailyTasksFrame.Size = UDim2.fromOffset(252, 108)
+	dailyTasksFrame.Position = UDim2.fromOffset(548, 394)
+	dailyTasksFrame.BackgroundColor3 = Config.Colors.BgCard
+	dailyTasksFrame.BorderSizePixel = 0
+	makeCorner(dailyTasksFrame, 10)
+	dailyTasksFrame.Parent = shopFrame
+
+	local dtHeader = Instance.new("TextLabel")
+	dtHeader.Size = UDim2.new(1, -12, 0, 20)
+	dtHeader.Position = UDim2.fromOffset(8, 4)
+	dtHeader.BackgroundTransparency = 1
+	dtHeader.Font = Enum.Font.GothamBlack
+	dtHeader.Text = "📋 每日任務 (DAILY TASKS)"
+	dtHeader.TextColor3 = Config.Colors.Gold
+	dtHeader.TextSize = 12
+	dtHeader.TextXAlignment = Enum.TextXAlignment.Left
+	dtHeader.Parent = dailyTasksFrame
+
+	-- Pre-round Lock In Bar (only visible during LOADOUT_SELECT)
+	shopCountdownLabel = Instance.new("TextLabel")
+	shopCountdownLabel.Size = UDim2.fromOffset(180, 32)
+	shopCountdownLabel.Position = UDim2.new(0.5, -90, 0, 16)
+	shopCountdownLabel.BackgroundTransparency = 1
+	shopCountdownLabel.Font = Enum.Font.GothamBlack
+	shopCountdownLabel.Text = "倒數 10s"
+	shopCountdownLabel.TextColor3 = Config.Colors.Gold
+	shopCountdownLabel.TextSize = 20
+	shopCountdownLabel.Visible = false
+	shopCountdownLabel.Parent = shopFrame
+
+	lockInBtn = Instance.new("TextButton")
+	lockInBtn.Size = UDim2.fromOffset(220, 44)
+	lockInBtn.Position = UDim2.new(0.5, -110, 1, 14)
+	lockInBtn.BackgroundColor3 = Config.Colors.Success
+	lockInBtn.Font = Enum.Font.GothamBlack
+	lockInBtn.Text = "✔ LOCK IN 鎖定裝備"
+	lockInBtn.TextColor3 = Config.Colors.BgDark
+	lockInBtn.TextSize = 18
+	lockInBtn.BorderSizePixel = 0
+	lockInBtn.Visible = false
+	makeCorner(lockInBtn, 10)
+	lockInBtn.Parent = shopFrame
+
+	lockInBtn.MouseButton1Click:Connect(function()
+		Remotes.GetEvent("LockLoadout"):FireServer()
+		lockInBtn.Text = "已鎖定，等待對手..."
+		lockInBtn.BackgroundColor3 = Color3.fromRGB(70, 82, 104)
+	end)
+end
+
+local function buildMapVoteUI(parent: ScreenGui)
+	mapVoteFrame = Instance.new("Frame")
+	mapVoteFrame.Name = "MapVoteFrame"
+	mapVoteFrame.Size = UDim2.fromOffset(740, 320)
+	mapVoteFrame.Position = UDim2.fromScale(0.5, 0.5)
+	mapVoteFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+	mapVoteFrame.BackgroundColor3 = Config.Colors.BgDark
+	mapVoteFrame.BackgroundTransparency = 0.08
+	mapVoteFrame.BorderSizePixel = 0
+	mapVoteFrame.Visible = false
+	mapVoteFrame.ZIndex = 32
+	makeCorner(mapVoteFrame, 14)
+	makeStroke(mapVoteFrame, Config.Colors.Gold, 2)
+	mapVoteFrame.Parent = parent
+
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(1, 0, 0, 42)
+	title.Position = UDim2.fromOffset(0, 14)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.GothamBlack
+	title.Text = "VOTE NEXT MAP • 票選競技場地圖"
+	title.TextColor3 = Config.Colors.TextPrimary
+	title.TextSize = 24
+	title.Parent = mapVoteFrame
+
+	mapVoteTimerLabel = Instance.new("TextLabel")
+	mapVoteTimerLabel.Size = UDim2.new(1, 0, 0, 24)
+	mapVoteTimerLabel.Position = UDim2.fromOffset(0, 56)
+	mapVoteTimerLabel.BackgroundTransparency = 1
+	mapVoteTimerLabel.Font = Enum.Font.GothamBold
+	mapVoteTimerLabel.Text = "8 秒後自動開戰"
+	mapVoteTimerLabel.TextColor3 = Config.Colors.Gold
+	mapVoteTimerLabel.TextSize = 15
+	mapVoteTimerLabel.Parent = mapVoteFrame
+
+	for i, mapId in ipairs(MapsData.MapOrder) do
+		local spec = MapsData.Get(mapId)
+		if not spec then continue end
+
+		local card = Instance.new("TextButton")
+		card.Size = UDim2.fromOffset(216, 196)
+		card.Position = UDim2.fromOffset(26 + (i - 1) * 236, 98)
+		card.BackgroundColor3 = Config.Colors.BgCard
+		card.BorderSizePixel = 0
+		card.Text = ""
+		makeCorner(card, 12)
+		makeStroke(card, spec.AccentColor, 2)
+		card.Parent = mapVoteFrame
+		mapCardButtons[mapId] = card
+
+		local banner = Instance.new("Frame")
+		banner.Size = UDim2.new(1, -16, 0, 68)
+		banner.Position = UDim2.fromOffset(8, 10)
+		banner.BackgroundColor3 = spec.AccentColor
+		banner.BackgroundTransparency = 0.25
+		banner.BorderSizePixel = 0
+		makeCorner(banner, 8)
+		banner.Parent = card
+
+		local mName = Instance.new("TextLabel")
+		mName.Size = UDim2.fromScale(1, 1)
+		mName.BackgroundTransparency = 1
+		mName.Font = Enum.Font.GothamBlack
+		mName.Text = string.upper(spec.Name)
+		mName.TextColor3 = Color3.new(1, 1, 1)
+		mName.TextSize = 22
+		mName.Parent = banner
+
+		local sub = Instance.new("TextLabel")
+		sub.Size = UDim2.new(1, -20, 0, 64)
+		sub.Position = UDim2.fromOffset(10, 90)
+		sub.BackgroundTransparency = 1
+		sub.Font = Enum.Font.Gotham
+		sub.Text = spec.Subtitle
+		sub.TextColor3 = Config.Colors.TextMuted
+		sub.TextSize = 13
+		sub.TextWrapped = true
+		sub.Parent = card
+
+		local voteTag = Instance.new("TextLabel")
+		voteTag.Name = "VoteTag"
+		voteTag.Size = UDim2.new(1, -20, 0, 26)
+		voteTag.Position = UDim2.new(0, 10, 1, -34)
+		voteTag.BackgroundTransparency = 1
+		voteTag.Font = Enum.Font.GothamBlack
+		voteTag.Text = "點擊投票"
+		voteTag.TextColor3 = Config.Colors.TeamA
+		voteTag.TextSize = 14
+		voteTag.Parent = card
+
+		card.MouseButton1Click:Connect(function()
+			votedMapId = mapId
+			Remotes.GetEvent("VoteMap"):FireServer(mapId)
+			for mId, btn in pairs(mapCardButtons) do
+				local tag = btn:FindFirstChild("VoteTag")
+				if tag and tag:IsA("TextLabel") then
+					tag.Text = if mId == votedMapId then "✔ 已投票" else "點擊投票"
+					tag.TextColor3 = if mId == votedMapId then Config.Colors.Success else Config.Colors.TeamA
+				end
+			end
+		end)
+	end
+end
+
+local function buildBannersAndSummary(parent: ScreenGui)
+	-- Round Banner (ROUND 1 / ROUND WON / ROUND LOST)
+	roundBanner = Instance.new("Frame")
+	roundBanner.Name = "RoundBanner"
+	roundBanner.Size = UDim2.new(1, 0, 0, 120)
+	roundBanner.Position = UDim2.fromScale(0, 0.34)
+	roundBanner.BackgroundColor3 = Config.Colors.BgDark
+	roundBanner.BackgroundTransparency = 0.16
+	roundBanner.BorderSizePixel = 0
+	roundBanner.Visible = false
+	roundBanner.ZIndex = 25
+	roundBanner.Parent = parent
+
+	roundBannerTitle = Instance.new("TextLabel")
+	roundBannerTitle.Size = UDim2.new(1, 0, 0, 62)
+	roundBannerTitle.Position = UDim2.fromOffset(0, 14)
+	roundBannerTitle.BackgroundTransparency = 1
+	roundBannerTitle.Font = Enum.Font.GothamBlack
+	roundBannerTitle.Text = "ROUND 1"
+	roundBannerTitle.TextColor3 = Config.Colors.TeamA
+	roundBannerTitle.TextSize = 48
+	roundBannerTitle.Parent = roundBanner
+
+	roundBannerSub = Instance.new("TextLabel")
+	roundBannerSub.Size = UDim2.new(1, 0, 0, 30)
+	roundBannerSub.Position = UDim2.fromOffset(0, 76)
+	roundBannerSub.BackgroundTransparency = 1
+	roundBannerSub.Font = Enum.Font.GothamBold
+	roundBannerSub.Text = ""
+	roundBannerSub.TextColor3 = Config.Colors.TextPrimary
+	roundBannerSub.TextSize = 18
+	roundBannerSub.Parent = roundBanner
+
+	-- Match End Summary Window
+	summaryFrame = Instance.new("Frame")
+	summaryFrame.Name = "MatchSummary"
+	summaryFrame.Size = UDim2.fromOffset(540, 360)
+	summaryFrame.Position = UDim2.fromScale(0.5, 0.5)
+	summaryFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+	summaryFrame.BackgroundColor3 = Config.Colors.BgDark
+	summaryFrame.BackgroundTransparency = 0.06
+	summaryFrame.BorderSizePixel = 0
+	summaryFrame.Visible = false
+	summaryFrame.ZIndex = 35
+	makeCorner(summaryFrame, 14)
+	makeStroke(summaryFrame, Config.Colors.Gold, 2.5)
+	summaryFrame.Parent = parent
+
+	summaryTitle = Instance.new("TextLabel")
+	summaryTitle.Size = UDim2.new(1, 0, 0, 62)
+	summaryTitle.Position = UDim2.fromOffset(0, 18)
+	summaryTitle.BackgroundTransparency = 1
+	summaryTitle.Font = Enum.Font.GothamBlack
+	summaryTitle.Text = "VICTORY"
+	summaryTitle.TextColor3 = Config.Colors.TeamA
+	summaryTitle.TextSize = 46
+	summaryTitle.Parent = summaryFrame
+
+	summaryScore = Instance.new("TextLabel")
+	summaryScore.Size = UDim2.new(1, 0, 0, 38)
+	summaryScore.Position = UDim2.fromOffset(0, 82)
+	summaryScore.BackgroundTransparency = 1
+	summaryScore.Font = Enum.Font.GothamBlack
+	summaryScore.Text = "5  -  2"
+	summaryScore.TextColor3 = Config.Colors.TextPrimary
+	summaryScore.TextSize = 30
+	summaryScore.Parent = summaryFrame
+
+	summaryBody = Instance.new("TextLabel")
+	summaryBody.Size = UDim2.new(1, -48, 0, 190)
+	summaryBody.Position = UDim2.fromOffset(24, 134)
+	summaryBody.BackgroundTransparency = 1
+	summaryBody.Font = Enum.Font.GothamBold
+	summaryBody.Text = ""
+	summaryBody.TextColor3 = Config.Colors.TextPrimary
+	summaryBody.TextSize = 17
+	summaryBody.TextWrapped = true
+	summaryBody.TextYAlignment = Enum.TextYAlignment.Top
+	summaryBody.Parent = summaryFrame
+
+	-- Server-Wide WinStreak / System Announcement Banner
+	announcementLabel = Instance.new("TextLabel")
+	announcementLabel.Name = "Announcement"
+	announcementLabel.Size = UDim2.fromOffset(560, 38)
+	announcementLabel.Position = UDim2.new(0.5, 0, 0, 92)
+	announcementLabel.AnchorPoint = Vector2.new(0.5, 0)
+	announcementLabel.BackgroundColor3 = Config.Colors.BgDark
+	announcementLabel.BackgroundTransparency = 0.15
+	announcementLabel.Font = Enum.Font.GothamBlack
+	announcementLabel.Text = ""
+	announcementLabel.TextColor3 = Config.Colors.Gold
+	announcementLabel.TextSize = 16
+	announcementLabel.Visible = false
+	announcementLabel.ZIndex = 40
+	makeCorner(announcementLabel, 8)
+	makeStroke(announcementLabel, Config.Colors.Gold, 1.5)
+	announcementLabel.Parent = parent
+end
+
+function MenuController.ShowAnnouncement(text: string, color: Color3?)
+	if not announcementLabel then return end
+	announcementLabel.Text = text
+	announcementLabel.TextColor3 = color or Config.Colors.Gold
+	announcementLabel.Visible = true
+	task.delay(4.0, function()
+		if announcementLabel and announcementLabel.Text == text then
+			announcementLabel.Visible = false
+		end
+	end)
+end
+
+function MenuController.SetShopOpen(open: boolean, preRound: boolean?)
+	isShopOpen = open
+	isPreRoundSelect = (preRound == true)
+	shopFrame.Visible = open
+	lockInBtn.Visible = isPreRoundSelect
+	shopCountdownLabel.Visible = isPreRoundSelect
+	closeShopBtn.Visible = not isPreRoundSelect
+
+	if open then
+		lockInBtn.Text = "✔ LOCK IN 鎖定裝備"
+		lockInBtn.BackgroundColor3 = Config.Colors.Success
+		rebuildWeaponGrid()
+		refreshDetailPane()
+		refreshDailyTasks()
+	end
+	refreshMouseLock()
+end
+
+function MenuController.SyncPlayerData(profile: any)
+	playerProfile = profile
+	if shopKeysLabel and profile then
+		shopKeysLabel.Text = "🗝️ " .. tostring(profile.Keys or 0) .. " Keys"
+	end
+	deps.HUDController.UpdateProfileBar(profile)
+	if profile and profile.Loadout then
+		deps.WeaponController.SetLoadout(profile.Loadout)
+	end
+	if isShopOpen then
+		rebuildWeaponGrid()
+		refreshDetailPane()
+		refreshDailyTasks()
+	end
+end
+
+function MenuController.HandleMatchState(state: string, payload: any)
+	currentMatchState = state
+	deps.HUDController.UpdateMatchScoreboard(state, payload)
+
+	if state == "MAP_VOTE" then
+		votedMapId = nil
+		isMapVoteOpen = true
+		isSummaryOpen = false
+		MenuController.SetShopOpen(false, false)
+		summaryFrame.Visible = false
+		roundBanner.Visible = false
+		mapVoteFrame.Visible = true
+		for _, btn in pairs(mapCardButtons) do
+			local tag = btn:FindFirstChild("VoteTag")
+			if tag and tag:IsA("TextLabel") then
+				tag.Text = "點擊投票"
+				tag.TextColor3 = Config.Colors.TeamA
+			end
+		end
+		refreshMouseLock()
+
+		countdownToken += 1
+		local myToken = countdownToken
+		local dur = (type(payload) == "table" and payload.Duration) or Config.MapVoteDuration
+		task.spawn(function()
+			for t = math.floor(dur), 1, -1 do
+				if not isMapVoteOpen or countdownToken ~= myToken then break end
+				mapVoteTimerLabel.Text = string.format("%d 秒後鎖定地圖...", t)
+				task.wait(1)
+			end
+		end)
+	elseif state == "LOADOUT_SELECT" then
+		isMapVoteOpen = false
+		mapVoteFrame.Visible = false
+		roundBanner.Visible = false
+		MenuController.SetShopOpen(true, true)
+
+		countdownToken += 1
+		local myToken = countdownToken
+		local dur = (type(payload) == "table" and payload.Duration) or Config.LoadoutSelectDuration
+		task.spawn(function()
+			for t = math.floor(dur), 1, -1 do
+				if not isShopOpen or not isPreRoundSelect or countdownToken ~= myToken then break end
+				shopCountdownLabel.Text = string.format("選槍倒數 %ds", t)
+				task.wait(1)
+			end
+		end)
+	elseif state == "ROUND_INTRO" then
+		isMapVoteOpen = false
+		mapVoteFrame.Visible = false
+		MenuController.SetShopOpen(false, false)
+		deps.WeaponController.ResetAllAmmo()
+
+		roundBannerTitle.Text = "ROUND " .. tostring((payload and payload.Round) or 1)
+		roundBannerTitle.TextColor3 = Config.Colors.Gold
+		roundBannerSub.Text = "地圖：" .. tostring((payload and payload.MapName) or "Arena") .. " — 準備開戰！"
+		roundBanner.Visible = true
+	elseif state == "ROUND_ACTIVE" then
+		roundBanner.Visible = false
+	elseif state == "ROUND_END" then
+		local winner = payload and payload.WinnerTeam
+		local myTeam = payload and payload.MyTeam
+		if winner == "DRAW" then
+			roundBannerTitle.Text = "ROUND DRAW"
+			roundBannerTitle.TextColor3 = Config.Colors.Gold
+		elseif winner == myTeam then
+			roundBannerTitle.Text = "ROUND WON"
+			roundBannerTitle.TextColor3 = Config.Colors.TeamA
+		else
+			roundBannerTitle.Text = "ROUND LOST"
+			roundBannerTitle.TextColor3 = Config.Colors.TeamB
+		end
+		roundBannerSub.Text = string.format("目前比數  %d  -  %d  (先贏 5 回合獲勝)", payload.ScoreA or 0, payload.ScoreB or 0)
+		roundBanner.Visible = true
+	elseif state == "MATCH_END" then
+		roundBanner.Visible = false
+		MenuController.SetShopOpen(false, false)
+		isSummaryOpen = true
+		summaryFrame.Visible = true
+
+		local won = payload and payload.Won == true
+		summaryTitle.Text = if won then "🏆 VICTORY" else "DEFEAT"
+		summaryTitle.TextColor3 = if won then Config.Colors.TeamA else Config.Colors.TeamB
+		summaryScore.Text = string.format("%d   -   %d", payload.ScoreA or 0, payload.ScoreB or 0)
+		summaryBody.Text = string.format(
+			"MVP 玩家：%s\n\n擊殺 / 死亡：%d / %d    |    總傷害：%d\n獲得獎勵：+%d Keys    |    +%d XP\n目前連勝：🔥 %d\n\n即將返回大廳...",
+			tostring(payload.MVP or "-"),
+			payload.Kills or 0,
+			payload.Deaths or 0,
+			payload.Damage or 0,
+			payload.KeysEarned or 0,
+			payload.XPEarned or 0,
+			payload.WinStreak or 0
+		)
+		refreshMouseLock()
+	elseif state == "LOBBY" then
+		isMapVoteOpen = false
+		isSummaryOpen = false
+		mapVoteFrame.Visible = false
+		roundBanner.Visible = false
+		summaryFrame.Visible = false
+		MenuController.SetShopOpen(false, false)
+		deps.WeaponController.ResetAllAmmo()
+	end
+end
+
+function MenuController.Init(menuDeps: MenuDeps)
+	deps = menuDeps
+
+	local playerGui = localPlayer:WaitForChild("PlayerGui")
+	menuGui = Instance.new("ScreenGui")
+	menuGui.Name = "RIVALS_Menus"
+	menuGui.ResetOnSpawn = false
+	menuGui.IgnoreGuiInset = true
+	menuGui.DisplayOrder = 10
+	menuGui.Parent = playerGui
+
+	-- Invisible Modal button unlocks mouse cursor cleanly while CameraMode is LockFirstPerson
+	modalBlocker = Instance.new("TextButton")
+	modalBlocker.Name = "ModalCursorUnlocker"
+	modalBlocker.Size = UDim2.fromScale(1, 1)
+	modalBlocker.BackgroundTransparency = 1
+	modalBlocker.Text = ""
+	modalBlocker.Modal = true
+	modalBlocker.Visible = false
+	modalBlocker.ZIndex = 1
+	modalBlocker.Parent = menuGui
+
+	buildShopUI(menuGui)
+	buildMapVoteUI(menuGui)
+	buildBannersAndSummary(menuGui)
+
+	deps.HUDController.SetOpenShopCallback(function()
+		if currentMatchState == "LOBBY" then
+			MenuController.SetShopOpen(not isShopOpen, false)
+		end
+	end)
+
+	-- Toggle Shop with B key (only in Lobby)
+	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
+		if gameProcessed then return end
+		if input.KeyCode == Enum.KeyCode.B and currentMatchState == "LOBBY" and not isMapVoteOpen and not isSummaryOpen and not isPreRoundSelect then
+			MenuController.SetShopOpen(not isShopOpen, false)
+		end
+	end)
+
+	Remotes.GetEvent("Announcement").OnClientEvent:Connect(function(text: string, color: Color3?)
+		MenuController.ShowAnnouncement(text, color)
+	end)
+end
+
+return MenuController
